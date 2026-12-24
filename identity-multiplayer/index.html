@@ -49,13 +49,12 @@ button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight
 
 <section class="panel hidden" id="game">
 <div class="big" id="phaseTitle">其他人嘅身份</div>
-<div class="timer" id="timer">03:00</div>
 <div class="toast" id="toast"></div>
 <p class="note" id="hint">下面係其他人嘅身份，你自己嘅身份唔會喺你部機出現。大家輪流描述同提問啦！</p>
 <div class="grid" id="others"></div>
-<label id="hostLabel" class="hidden">主持專用：有人猜中自己就按佢個名</label>
-<div id="hostControls"></div>
-<button class="secondary hidden" id="finishBtn">結束本局，揭曉全部（主持）</button>
+<button class="secondary hidden" id="hostToggle" style="width:auto;padding:7px 14px;font-size:13px;opacity:.75">主持工具</button>
+<div id="hostPanel" class="hidden"><label>有人猜中自己就按佢個名</label><div id="hostControls"></div>
+<button class="secondary hidden" id="finishBtn" style="padding:9px 16px;font-size:14px">結束本局，揭曉全部</button></div>
 <button class="hidden" id="againBtn">再玩一局（主持）</button>
 </section>
 </main><script>
@@ -88,7 +87,7 @@ function connect(cb){
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
 $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={phase:'lobby',hostId:myId,category:$('category').value,players:[{id:myId,name:n,guessed:false,score:0,revealed:null}],timeLeft:180,toast:''};
+ state={phase:'lobby',hostId:myId,category:$('category').value,players:[{id:myId,name:n,guessed:false,score:0,revealed:null}],toast:''};
  connect(()=>{publishState();show('lobby');setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
  connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};sendJoin();const joinTimer=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId)){clearInterval(joinTimer)}else sendJoin()},2000);$('homeMsg').textContent='已連線，尋找房間中……請確認主持部機開住遊戲頁面。';
@@ -102,23 +101,21 @@ function shuffle(a){return[...a].sort(()=>Math.random()-.5)}
 function startGame(){if(state.players.length<3)return alert('至少要 3 位玩家');
  const ids=shuffle(pools[state.category]||pools.mixed);identities={};finishedOrder=0;
  state.players.forEach((p,i)=>{identities[p.id]=ids[i];p.guessed=false;p.score=0;p.revealed=null});
- state.phase='playing';state.timeLeft=180;state.toast='身份已派好，開始描述同猜測！';deadline=Date.now()+180000;
+ state.phase='playing';state.toast='身份已派好，開始描述同猜測！唔使計時，慢慢猜。';
  state.players.forEach(p=>{const others=state.players.filter(x=>x.id!==p.id).map(x=>({id:x.id,name:x.name,identity:identities[x.id]}));
    if(p.id===myId)myOthers=others;else client.publish(topics().priv(p.id),JSON.stringify({others}),{qos:0,retain:true})});
- publishState();clearInterval(timerInt);
- timerInt=setInterval(()=>{state.timeLeft=Math.max(0,Math.round((deadline-Date.now())/1000));
-   if(state.timeLeft<=0){clearInterval(timerInt);state.toast='時間到！主持可以揭曉，或者繼續慢慢猜。'}
-   publishState()},1000)}
+ publishState()}
 $('startBtn').onclick=()=>{if(isHost)startGame()};
 $('againBtn').onclick=()=>{if(isHost)startGame()};
 function markGuessed(id){const p=state.players.find(x=>x.id===id);if(!p||p.guessed)return;
  if(!confirm(`${p.name} 真的猜中了嗎？按確定會向所有人揭曉他的身份。`))return;
  p.guessed=true;p.revealed=identities[id];finishedOrder++;
- p.score=Math.max(20,120-(finishedOrder-1)*20)+Math.floor(state.timeLeft/10);
+ p.score=Math.max(20,120-(finishedOrder-1)*20);
  state.toast=`🎉 ${p.name} 猜中了，他是「${p.revealed}」！`;
  if(state.players.every(x=>x.guessed))finishGame();else publishState()}
 function finishGame(){clearInterval(timerInt);state.phase='finished';
  state.players.forEach(p=>p.revealed=identities[p.id]);state.toast='身份全部揭曉！';publishState()}
+$('hostToggle').onclick=()=>$('hostPanel').classList.toggle('hidden');
 $('finishBtn').onclick=()=>{if(isHost&&confirm('確定結束並揭曉全部身份嗎？'))finishGame()};
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
  try{if(navigator.share)await navigator.share({title:'猜猜我是誰',text:'入嚟一齊玩猜猜我是誰，房號 '+code,url});else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
@@ -127,15 +124,15 @@ function render(){if(!state)return;$('codeText').textContent=code;
  $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span></div>`).join('');
  $('startBtn').classList.toggle('hidden',!isHost);
  if(state.phase==='lobby'){show('lobby');return}
- show('game');$('timer').textContent=fmt(state.timeLeft||0);$('toast').textContent=state.toast||'';
+ show('game');$('toast').textContent=state.toast||'';
  const me=state.players.find(p=>p.id===myId);
  if(state.phase==='finished'){$('phaseTitle').textContent='身份揭曉';$('hint').textContent='本局完結，睇下大家分別係咩身份！';
   $('others').innerHTML=[...state.players].sort((a,b)=>b.score-a.score).map(p=>`<div class="person ${p.guessed?'done':''}"><b>${p.name}${p.id===myId?'（你）':''}</b><span>${p.revealed||'？？？'}</span><small>${p.guessed?p.score+' 分':'未猜中'}</small></div>`).join('')}
  else{$('phaseTitle').textContent=me&&me.guessed?'你猜中咗啦！':'其他人嘅身份';
   $('hint').textContent=me&&me.guessed?`你係「${me.revealed}」，繼續幫其他人描述啦！`:'下面係其他人嘅身份，你自己嘅身份唔會喺你部機出現。大家輪流描述同提問啦！';
   $('others').innerHTML=myOthers.map(o=>{const p=state.players.find(x=>x.id===o.id);return`<div class="person ${p&&p.guessed?'done':''}"><b>${o.name}</b><span>${o.identity}</span><small>${p&&p.guessed?'已猜中':'他的身份'}</small></div>`}).join('')||'<p class="note">等主持派身份……</p>'}
- $('hostLabel').classList.toggle('hidden',!(isHost&&state.phase==='playing'));
- $('hostControls').innerHTML=isHost&&state.phase==='playing'?state.players.map(p=>`<div class="player"><span>${p.name}${p.guessed?'・已猜中':''}</span>${p.guessed?'':`<button onclick="markGuessed('${p.id}')">他猜中了</button>`}</div>`).join(''):'';
+ $('hostToggle').classList.toggle('hidden',!(isHost&&state.phase==='playing'));
+ $('hostControls').innerHTML=isHost&&state.phase==='playing'?state.players.map(p=>`<div class="player"><span>${p.name}${p.guessed?'・已猜中':''}</span>${p.guessed?'':`<button style="padding:6px 12px;font-size:13px" onclick="markGuessed('${p.id}')">猜中了</button>`}</div>`).join(''):'';
  $('finishBtn').classList.toggle('hidden',!(isHost&&state.phase==='playing'));
  $('againBtn').classList.toggle('hidden',!(isHost&&state.phase==='finished'));
 }

@@ -79,10 +79,9 @@ button:active{transform:scale(.98)}
 
 <section class="panel hidden" id="discuss">
   <div class="big">開始描述同猜測</div>
-  <div class="timer" id="timer">03:00</div>
-  <p class="note">大家輪流描述其他人的身份，或者回答問題。有人猜中自己時，由主持人按他的名字。越早猜中，分數越高。</p>
-  <div class="grid" id="guessGrid"></div>
-  <button class="secondary" id="pauseTimer">暫停計時</button>
+  <p class="note">大家輪流描述其他人的身份，或者回答問題，唔使計時慢慢猜。有人猜中自己時，主持打開「主持工具」按他的名字確認。</p>
+  <button class="secondary" id="hostToggle" style="width:auto;padding:7px 14px;font-size:13px;opacity:.75">主持工具</button>
+  <div class="grid hidden" id="guessGrid"></div>
   <button id="finish">結束本局，揭曉全部</button>
 </section>
 
@@ -140,20 +139,19 @@ $('markViewed').onclick=()=>{
 };
 $('toDiscuss').onclick=()=>{
   if(players.some(p=>!p.viewed)&&!confirm('還有玩家未標記看完，確定開始嗎？'))return;
-  seconds=180;paused=false;$('pauseTimer').textContent='暫停計時';renderGuess();show('discuss');startTimer();
+  renderGuess();show('discuss');
 };
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-function startTimer(){clearInterval(timerInt);$('timer').textContent=fmt(seconds);timerInt=setInterval(()=>{if(paused)return;seconds=Math.max(0,seconds-1);$('timer').textContent=fmt(seconds);if(seconds===0){clearInterval(timerInt);alert('時間到！可以揭曉，或者繼續慢慢猜。')}},1000)}
-$('pauseTimer').onclick=()=>{paused=!paused;$('pauseTimer').textContent=paused?'繼續計時':'暫停計時'};
 function renderGuess(){
-  $('guessGrid').innerHTML=players.map((p,i)=>`<div class="person ${p.guessed?'done':''}"><b>${p.name}</b><span>${p.guessed?p.identity:'？？？'}</span><small>${p.guessed?`猜中了・${p.score} 分`:'未猜中'}</small>${p.guessed?'':`<button onclick="markGuessed(${i})">他猜中了</button>`}</div>`).join('');
+  $('guessGrid').innerHTML=players.map((p,i)=>`<div class="person ${p.guessed?'done':''}"><b>${p.name}</b><span>${p.guessed?p.identity:'？？？'}</span><small>${p.guessed?`猜中了・${p.score} 分`:'未猜中'}</small>${p.guessed?'':`<button style="padding:6px 12px;font-size:13px" onclick="markGuessed(${i})">猜中了</button>`}</div>`).join('');
 }
 window.markGuessed=i=>{
   const p=players[i];if(p.guessed)return;
   if(!confirm(`${p.name} 真的猜中了嗎？按確定會揭曉他的身份。`))return;
-  p.guessed=true;finishedOrder++;p.score=Math.max(20,120-(finishedOrder-1)*20)+Math.floor(seconds/10);renderGuess();
+  p.guessed=true;finishedOrder++;p.score=Math.max(20,120-(finishedOrder-1)*20);renderGuess();
   if(players.every(x=>x.guessed))finishGame();
 };
+$('hostToggle').onclick=()=>$('guessGrid').classList.toggle('hidden');
 function finishGame(){
   clearInterval(timerInt);show('result');
   $('scores').innerHTML=[...players].sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${p.name}・${p.identity}</span><b>${p.guessed?p.score+' 分':'未猜中'}</b></div>`).join('');
