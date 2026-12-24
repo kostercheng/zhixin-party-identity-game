@@ -10,6 +10,20 @@ label{display:block;color:#ffd98a;font-weight:700;margin:14px 0 8px}input{width:
 #circle{position:relative;height:min(92vw,480px);margin:8px auto}.seat{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center;padding:10px 6px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff26;transition:.2s}.seat b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat small{color:#d9bbbb}.seat.holder{background:#dc262655;border-color:#fca5a5;box-shadow:0 0 34px #ef444488;transform:translate(-50%,-50%) scale(1.12)}.seat.out{opacity:.32;filter:grayscale(1)}
 #bombZone{touch-action:none;user-select:none;text-align:center;padding:10px;border-radius:24px;background:#00000035;border:1px dashed #ffd98a55;cursor:grab}#bomb{font-size:92px;line-height:1;display:inline-block;filter:drop-shadow(0 16px 24px #000a)}#bomb.hot{animation:shake .16s infinite}@keyframes shake{25%{transform:translate(3px,-2px) rotate(3deg)}75%{transform:translate(-3px,2px) rotate(-3deg)}}
 .big{text-align:center;font-size:27px;font-weight:900;color:#ffd98a}.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px}.passBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.score{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #ffffff1c;font-size:18px}
+
+@media (max-width:400px),(max-height:620px){
+ body{padding:8px}h1{font-size:26px;margin:2px 0}.sub{font-size:13px;margin-bottom:8px}
+ .panel{padding:12px;border-radius:16px}.note{font-size:13px;line-height:1.5}
+ label{margin:8px 0 4px;font-size:14px}input,select{padding:9px 10px;font-size:15px;border-radius:10px}
+ button{padding:10px 14px;font-size:15px;margin-top:8px}
+ .bigCode{font-size:34px;margin:4px}.big{font-size:20px}.timer{font-size:34px;margin:2px}
+ .toast{font-size:15px;min-height:22px;margin:4px}
+ .grid{grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px}
+ .person{min-height:72px;padding:9px 6px;border-radius:13px}.person b{font-size:15px}.person span{font-size:20px}.person small{font-size:12px}
+ .player{padding:7px 2px;font-size:15px}
+ #myEmoji{font-size:58px}#myText{font-size:22px}#myStatus{padding:14px 8px}
+ #bomb{font-size:58px}#circle{height:min(88vw,330px)}.seat{width:72px;padding:7px 4px}.seat b{font-size:14px}
+}
 </style></head><body><main class="wrap">
 <h1>傳炸彈</h1><div class="sub">知心派對遊戲・圍圈傳，爆嗰陣揸住就出局</div>
 <section class="panel" id="setup"><p class="note">大家圍圈坐好，按座位順序入名。炸彈會隨機計時，唔會顯示剩幾多秒，只會越嚟越震、越嚟越熱。揸住炸彈嘅人向左或向右滑，就可以傳俾隔籬嗰位。</p>
