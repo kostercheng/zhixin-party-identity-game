@@ -58,11 +58,13 @@ button:active{transform:scale(.98)}
     <option value="job">職業</option>
     <option value="food">食物</option>
     <option value="object">日常用品</option>
-    <option value="character">傳說／故事角色</option>
+    <option value="character">傳說／故事角色</option><option value="place">地點／城市</option><option value="transport">交通工具</option><option value="sport">運動／遊戲</option><option value="music">音樂／樂器</option><option value="nature">大自然</option><option value="online">🌐 網上即時隨機詞（維基百科）</option><option value="custom">✏️ 自訂身份</option>
   </select>
   <label>玩家（3–10 人）</label>
   <div id="players"></div>
-  <button class="secondary" id="addPlayer">＋ 加一位玩家</button>
+  <label>自訂身份（揀「自訂身份」時填，一行一個）</label>
+<textarea id="customWords" rows="3" style="width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:16px"></textarea>
+<button class="secondary" id="addPlayer">＋ 加一位玩家</button>
   <button id="start">開始派身份</button>
 </section>
 
@@ -111,6 +113,24 @@ character:['關公','張飛','劉備','曹操','周瑜','貂蟬','西施','楊�
 christmas:['聖誕老人村村長','馴鹿魯道夫','雪橇犬','聖誕老人助手','包裝禮物員','聖誕市集攤主','唱聖誕歌的人','堆雪人的人','打雪仗冠軍','聖誕老人司機']};
 Object.keys(extraPools).forEach(k=>{if(pools[k])pools[k]=[...new Set([...pools[k],...extraPools[k]])]});
 pools.mixed=[...new Set([...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character])];
+
+const extraPools2={
+place:['香港','澳門','台北','北京','上海','廣州','深圳','東京','大阪','首爾','曼谷','新加坡','吉隆坡','巴黎','倫敦','紐約','洛杉磯','悉尼','多倫多','溫哥華','長城','故宮','天壇','西湖','黃山','泰山','維多利亞港','太平山','大嶼山','長洲','南丫島','迪士尼樂園','海洋公園','機場','火車站','圖書館','博物館','動物園','水族館','戲院','商場','街市','公園','沙灘','泳池','醫院','學校','辦公室','餐廳','咖啡店','酒店','別墅','露營地','滑雪場','溫泉','夜市','寺廟','教堂','燈塔','橋','隧道','碼頭'],
+transport:['巴士','小巴','的士','地鐵','火車','高鐵','電車','渡輪','快艇','遊艇','貨船','潛水艇','飛機','直升機','熱氣球','火箭','太空船','單車','電單車','滑板車','滑板','雪橇','馬車','三輪車','貨車','消防車','救護車','警車','垃圾車','挖掘機','吊車','拖拉機','纜車','摩天輪','過山車','旋轉木馬','碰碰車','海盜船','升降機','扶手電梯','輪椅','嬰兒車','購物車','手推車','獨木舟','帆船','衝浪板','滑雪板','溜冰鞋','滾軸溜冰鞋'],
+sport:['足球','籃球','羽毛球','乒乓球','網球','排球','棒球','欖球','冰球','高爾夫球','保齡球','桌球','游泳','跳水','滑雪','滑冰','溜冰','跑步','馬拉松','跳高','跳遠','舉重','拳擊','柔道','跆拳道','空手道','劍擊','射箭','射擊','划艇','帆船運動','攀石','行山','露營','釣魚','瑜伽','跳繩','呼拉圈','毽子','風箏','陀螺','彈珠','撲克牌','麻雀','象棋','圍棋','飛行棋','大富翁','砌圖','魔術方塊','跳棋'],
+music:['鋼琴','結他','小提琴','大提琴','長笛','單簧管','薩克斯風','小號','長號','圓號','鼓','爵士鼓','木琴','口琴','手風琴','古箏','琵琶','二胡','笛子','嗩吶','揚琴','豎琴','低音結他','電子琴','合成器','麥克風','耳機','喇叭','唱片機','卡拉OK','合唱團','管弦樂團','搖滾樂隊','爵士樂','古典音樂','流行曲','粵劇','京劇','歌劇','音樂劇','演唱會','音樂節','迪士高','嘻哈','說唱','民歌','兒歌','聖誕歌','生日歌','校歌','國歌'],
+nature:['太陽','月亮','星星','彩虹','雲','雨','雪','冰雹','雷電','颱風','龍捲風','地震','火山','海嘯','洪水','乾旱','霧','露水','霜','冰','火','水','風','沙漠','森林','草原','山','河','湖','海','瀑布','洞穴','島','半島','峽谷','冰川','溫泉','花','樹','草','葉','種子','果實','蘑菇','仙人掌','玫瑰','向日葵','鬱金香','櫻花','梅花','蘭花','荷花','竹','松樹','楓葉','銀杏']};
+Object.keys(extraPools2).forEach(k=>{pools[k]=[...new Set([...(pools[k]||[]),...extraPools2[k]])]});
+pools.mixed=[...new Set([...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character,...pools.place,...pools.transport,...pools.sport,...pools.music,...pools.nature])];
+async function fetchOnlineWords(count){
+ const url='https://zh.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=50&format=json&origin=*';
+ const words=[];
+ for(let tries=0;tries<4&&words.length<count;tries++){
+  const res=await fetch(url);const data=await res.json();
+  (data.query.random||[]).forEach(x=>{const t=x.title.trim();
+   if(t.length>=2&&t.length<=7&&!/[0-9０-９()（）·・:：/\\-]/.test(t)&&!words.includes(t))words.push(t)})}
+ return words.slice(0,count)}
+
 function pickIdentities(pool,count){
  let hist=[];try{hist=JSON.parse(localStorage.getItem('identityHistory')||'[]')}catch(e){}
  let fresh=pool.filter(x=>!hist.includes(x));
@@ -133,10 +153,16 @@ function addPlayer(name=''){
 $('addPlayer').onclick=()=>addPlayer();
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
 function show(id){['setup','viewPhase','discuss','result'].forEach(x=>$(x).classList.toggle('hidden',x!==id));window.scrollTo({top:0,behavior:'smooth'})}
-$('start').onclick=()=>{
+$('start').onclick=async()=>{
   const names=[...$('players').querySelectorAll('input')].map((x,i)=>x.value.trim()||`玩家 ${i+1}`);
   if(new Set(names).size!==names.length)return alert('玩家名字不可以重複');
-  const identities=pickIdentities(pools[$('category').value],names.length);
+  let identities=null;const cat=$('category').value;
+  if(cat==='online'){try{identities=await fetchOnlineWords(names.length)}catch(e){}
+   if(!identities||identities.length<names.length){alert('上網攞唔到足夠隨機詞，改用混合大雜燴');identities=null}}
+  if(cat==='custom'){const cw=[...new Set($('customWords').value.split(/\n/).map(x=>x.trim()).filter(Boolean))];
+   if(cw.length<names.length)return alert('自訂身份唔夠數，要至少 '+names.length+' 個');
+   identities=pickIdentities(cw,names.length)}
+  if(!identities)identities=pickIdentities(pools[cat]||pools.mixed,names.length);
   players=names.map((name,i)=>({name,identity:identities[i],viewed:false,guessed:false,score:0}));
   finishedOrder=0;
   $('viewer').innerHTML=players.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');

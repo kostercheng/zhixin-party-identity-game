@@ -32,7 +32,9 @@ button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight
 <p class="note">一位玩家開房，其他人入房號加入。開始之後，每人部手機會顯示<b>其他所有人</b>嘅身份，唯獨自己嘅身份唔會出現。大家互相描述、提問，猜中自己嘅身份為止。</p>
 <label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
 <label>題目類別（主持開房時揀）</label>
-<select id="category"><option value="mixed">混合大雜燴</option><option value="christmas">聖誕派對</option><option value="animal">動物</option><option value="job">職業</option><option value="food">食物</option><option value="object">日常用品</option><option value="character">傳說／故事角色</option></select>
+<select id="category"><option value="mixed">混合大雜燴</option><option value="christmas">聖誕派對</option><option value="animal">動物</option><option value="job">職業</option><option value="food">食物</option><option value="object">日常用品</option><option value="character">傳說／故事角色</option><option value="place">地點／城市</option><option value="transport">交通工具</option><option value="sport">運動／遊戲</option><option value="music">音樂／樂器</option><option value="nature">大自然</option><option value="online">🌐 網上即時隨機詞（維基百科）</option><option value="custom">✏️ 自訂身份</option></select>
+<label>自訂身份（揀「自訂身份」時填，一行一個）</label>
+<textarea id="customWords" rows="4" placeholder="例如：&#10;老闆&#10;鄰居&#10;中學同學" style="width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:16px"></textarea>
 <button id="createBtn">開新房間（做主持）</button>
 <label>或者輸入房號加入</label><input id="roomCode" maxlength="6" placeholder="ABC123">
 <button class="secondary" id="joinBtn">加入房間</button>
@@ -87,7 +89,7 @@ function connect(cb){
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
 $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={phase:'lobby',hostId:myId,category:$('category').value,players:[{id:myId,name:n,guessed:false,score:0,revealed:null}],toast:''};
+ state={phase:'lobby',hostId:myId,category:$('category').value,customWords:$('customWords').value,players:[{id:myId,name:n,guessed:false,score:0,revealed:null}],toast:''};
  connect(()=>{publishState();show('lobby');setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
  connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};sendJoin();const joinTimer=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId)){clearInterval(joinTimer)}else sendJoin()},2000);$('homeMsg').textContent='已連線，尋找房間中……請確認主持部機開住遊戲頁面。';
@@ -107,6 +109,24 @@ character:['關公','張飛','劉備','曹操','周瑜','貂蟬','西施','楊�
 christmas:['聖誕老人村村長','馴鹿魯道夫','雪橇犬','聖誕老人助手','包裝禮物員','聖誕市集攤主','唱聖誕歌的人','堆雪人的人','打雪仗冠軍','聖誕老人司機']};
 Object.keys(extraPools).forEach(k=>{if(pools[k])pools[k]=[...new Set([...pools[k],...extraPools[k]])]});
 pools.mixed=[...new Set([...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character])];
+
+const extraPools2={
+place:['香港','澳門','台北','北京','上海','廣州','深圳','東京','大阪','首爾','曼谷','新加坡','吉隆坡','巴黎','倫敦','紐約','洛杉磯','悉尼','多倫多','溫哥華','長城','故宮','天壇','西湖','黃山','泰山','維多利亞港','太平山','大嶼山','長洲','南丫島','迪士尼樂園','海洋公園','機場','火車站','圖書館','博物館','動物園','水族館','戲院','商場','街市','公園','沙灘','泳池','醫院','學校','辦公室','餐廳','咖啡店','酒店','別墅','露營地','滑雪場','溫泉','夜市','寺廟','教堂','燈塔','橋','隧道','碼頭'],
+transport:['巴士','小巴','的士','地鐵','火車','高鐵','電車','渡輪','快艇','遊艇','貨船','潛水艇','飛機','直升機','熱氣球','火箭','太空船','單車','電單車','滑板車','滑板','雪橇','馬車','三輪車','貨車','消防車','救護車','警車','垃圾車','挖掘機','吊車','拖拉機','纜車','摩天輪','過山車','旋轉木馬','碰碰車','海盜船','升降機','扶手電梯','輪椅','嬰兒車','購物車','手推車','獨木舟','帆船','衝浪板','滑雪板','溜冰鞋','滾軸溜冰鞋'],
+sport:['足球','籃球','羽毛球','乒乓球','網球','排球','棒球','欖球','冰球','高爾夫球','保齡球','桌球','游泳','跳水','滑雪','滑冰','溜冰','跑步','馬拉松','跳高','跳遠','舉重','拳擊','柔道','跆拳道','空手道','劍擊','射箭','射擊','划艇','帆船運動','攀石','行山','露營','釣魚','瑜伽','跳繩','呼拉圈','毽子','風箏','陀螺','彈珠','撲克牌','麻雀','象棋','圍棋','飛行棋','大富翁','砌圖','魔術方塊','跳棋'],
+music:['鋼琴','結他','小提琴','大提琴','長笛','單簧管','薩克斯風','小號','長號','圓號','鼓','爵士鼓','木琴','口琴','手風琴','古箏','琵琶','二胡','笛子','嗩吶','揚琴','豎琴','低音結他','電子琴','合成器','麥克風','耳機','喇叭','唱片機','卡拉OK','合唱團','管弦樂團','搖滾樂隊','爵士樂','古典音樂','流行曲','粵劇','京劇','歌劇','音樂劇','演唱會','音樂節','迪士高','嘻哈','說唱','民歌','兒歌','聖誕歌','生日歌','校歌','國歌'],
+nature:['太陽','月亮','星星','彩虹','雲','雨','雪','冰雹','雷電','颱風','龍捲風','地震','火山','海嘯','洪水','乾旱','霧','露水','霜','冰','火','水','風','沙漠','森林','草原','山','河','湖','海','瀑布','洞穴','島','半島','峽谷','冰川','溫泉','花','樹','草','葉','種子','果實','蘑菇','仙人掌','玫瑰','向日葵','鬱金香','櫻花','梅花','蘭花','荷花','竹','松樹','楓葉','銀杏']};
+Object.keys(extraPools2).forEach(k=>{pools[k]=[...new Set([...(pools[k]||[]),...extraPools2[k]])]});
+pools.mixed=[...new Set([...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character,...pools.place,...pools.transport,...pools.sport,...pools.music,...pools.nature])];
+async function fetchOnlineWords(count){
+ const url='https://zh.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=50&format=json&origin=*';
+ const words=[];
+ for(let tries=0;tries<4&&words.length<count;tries++){
+  const res=await fetch(url);const data=await res.json();
+  (data.query.random||[]).forEach(x=>{const t=x.title.trim();
+   if(t.length>=2&&t.length<=7&&!/[0-9０-９()（）·・:：/\\-]/.test(t)&&!words.includes(t))words.push(t)})}
+ return words.slice(0,count)}
+
 function pickIdentities(pool,count){
  let hist=[];try{hist=JSON.parse(localStorage.getItem('identityHistory')||'[]')}catch(e){}
  let fresh=pool.filter(x=>!hist.includes(x));
@@ -116,8 +136,15 @@ function pickIdentities(pool,count){
  try{localStorage.setItem('identityHistory',JSON.stringify(hist))}catch(e){}
  return picked}
 
-function startGame(){if(state.players.length<3)return alert('至少要 3 位玩家');
- const ids=pickIdentities(pools[state.category]||pools.mixed,state.players.length);identities={};finishedOrder=0;
+async function startGame(){if(state.players.length<3)return alert('至少要 3 位玩家');
+ let onlineIds=null;
+ if(state.category==='online'){state.toast='🌐 上網攞緊隨機詞……';publishState();
+  try{onlineIds=await fetchOnlineWords(state.players.length)}catch(e){}
+  if(!onlineIds||onlineIds.length<state.players.length){alert('上網攞唔到足夠隨機詞，今局改用混合大雜燴');onlineIds=null;state.category='mixed'}}
+ if(state.category==='custom'){const cw=[...new Set((state.customWords||'').split(/\n/).map(x=>x.trim()).filter(Boolean))];
+  if(cw.length<state.players.length)return alert('自訂身份唔夠數，要至少 '+state.players.length+' 個，一行一個');
+  onlineIds=pickIdentities(cw,state.players.length)}
+ const ids=onlineIds||pickIdentities(pools[state.category]||pools.mixed,state.players.length);identities={};finishedOrder=0;
  state.players.forEach((p,i)=>{identities[p.id]=ids[i];p.guessed=false;p.score=0;p.revealed=null});
  state.phase='playing';state.toast='身份已派好，開始描述同猜測！唔使計時，慢慢猜。';
  state.players.forEach(p=>{const others=state.players.filter(x=>x.id!==p.id).map(x=>({id:x.id,name:x.name,identity:identities[x.id]}));
