@@ -67,11 +67,11 @@ function saveSession(){try{localStorage.setItem('bombSession',JSON.stringify({co
 const myId=localStorage.getItem('bombId')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('bombId',v);return v})();
 $('myName').value=localStorage.getItem('bombName')||'';
 const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
-let client=null,code='',isHost=false,state=null,deadline=0,holdSince=0,timerInt=null,prevHolder=null,draggingSeat=false;const seenPass=new Set();
+let client=null,code='',isHost=false,state=null,deadline=0,holdSince=0,timerInt=null,prevHolder=null,draggingSeat=false;const seenPass=new Set();let localExplodeTimer=null,localVibeTimer=null,lastVibeSec=-1;
 function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
 function beep(f=880,d=.06){try{const c=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)()),o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.08,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
 function topics(){return{state:`zhixin-bomb/${code}/state`,action:`zhixin-bomb/${code}/action`}}
-function publishState(skipRender){if(!isHost||!client)return;state.updated=Date.now();saveSession();client.publish(topics().state,JSON.stringify(state),{qos:0,retain:true});if(!skipRender)render()}
+function publishState(skipRender){if(!isHost||!client)return;state.updated=Date.now();state.sentAt=Date.now();saveSession();client.publish(topics().state,JSON.stringify(state),{qos:0,retain:true});if(!skipRender)render()}
 function connect(cb){
  if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請檢查網絡後重新整理。';return}
  $('homeMsg').textContent='連線中……';
@@ -79,7 +79,9 @@ function connect(cb){
  client.on('connect',()=>{client.subscribe(topics().state,{qos:0});client.subscribe(topics().action,{qos:0});cb&&cb()});
  client.on('error',()=>{$('homeMsg').textContent='連線失敗，請檢查網絡再試。';$('lobbyMsg').textContent='連線失敗，請檢查網絡再試。'});
  client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
-   if(t===topics().state){if(!isHost){if(state&&state.phase==='playing'&&m.phase==='playing'&&(m.passCount||0)<(state.passCount||0))return;state=m;render()} }
+   if(t===topics().state){if(!isHost){if(state&&state.phase==='playing'&&m.phase==='playing'&&(m.passCount||0)<(state.passCount||0))return;state=m;render();
+     if(m.phase==='playing'&&m.explodeAt){const offset=(m.sentAt||Date.now())-Date.now();scheduleLocalExplosion(m.explodeAt-offset)}
+     if(m.phase!=='playing'){clearTimeout(localExplodeTimer);clearInterval(localVibeTimer)}} }
    else if(t===topics().action){
      if(m.type==='pass'&&m.from!==myId&&state&&state.phase==='playing'&&state.holderId===m.from&&!seenPass.has(m.seq)){
        seenPass.add(m.seq);state.holderId=neighbour(m.dir,m.from);state.passCount=(state.passCount||0)+1;holdSince=Date.now();
@@ -112,13 +114,26 @@ function startRound(){const a=aliveIdx();if(a.length<=1)return finishGame();
  state.toast=`第 ${state.round} 回合：炸彈將於 ${secs} 秒後爆炸，記住秒數靠心算！`;publishState();
  clearInterval(timerInt);
  setTimeout(()=>{state.phase='playing';state.announceSeconds=null;state.toast='炸彈已點著，開始心算！';
-  deadline=Date.now()+secs*1000;holdSince=Date.now();publishState();
+  deadline=Date.now()+secs*1000;state.explodeAt=deadline;holdSince=Date.now();publishState();scheduleLocalExplosion(deadline);
   timerInt=setInterval(()=>{if(Date.now()>=deadline){clearInterval(timerInt);explode()}},250)},1600)}
+function scheduleLocalExplosion(at){
+ clearTimeout(localExplodeTimer);clearInterval(localVibeTimer);lastVibeSec=-1;
+ const tick=()=>{const left=at-Date.now();
+   if(left<=10000&&left>0){const sec=Math.ceil(left/1000);
+     if(sec!==lastVibeSec){lastVibeSec=sec;
+       if(navigator.vibrate)navigator.vibrate(sec<=3?[140,60,140]:70);
+       const em=$('myEmoji');if(em){em.classList.remove('hot');void em.offsetWidth;em.classList.add('hot')}}}};
+ tick();localVibeTimer=setInterval(tick,200);
+ localExplodeTimer=setTimeout(()=>{clearInterval(localVibeTimer);
+   if(navigator.vibrate)navigator.vibrate([250,80,350]);
+   if(!isHost&&state&&state.phase==='playing'){state.phase='exploded';
+     const holder=state.players.find(p=>p.id===state.holderId);
+     state.toast=holder?`💥 爆啦！${holder.name} 出局！`:'💥 爆啦！';render()}},Math.max(0,at-Date.now()))}
 function explode(){state.phase='exploded';const holder=state.players.find(p=>p.id===state.holderId);
  holder.out=true;
  state.toast=`💥 爆啦！${holder.name} 出局！`;publishState();
  setTimeout(()=>finishGame(),2400)}
-function finishGame(){clearInterval(timerInt);state.phase='finished';const w=state.players[aliveIdx()[0]];
+function finishGame(){clearInterval(timerInt);clearTimeout(localExplodeTimer);clearInterval(localVibeTimer);state.phase='finished';const w=state.players[aliveIdx()[0]];
  const loser=state.players.find(p=>p.out);state.toast=loser?`💥 ${loser.name} 出局，遊戲結束！`:'遊戲結束';publishState()}
 $('confirmSeat').onclick=()=>{if(!isHost)return;state.seatingConfirmed=true;publishState()};
 $('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<3)return alert('至少要 3 位玩家');if(!state.seatingConfirmed)return alert('主持要先確認座位');
