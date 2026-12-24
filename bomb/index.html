@@ -6,7 +6,7 @@
 .wrap{width:min(640px,100%);margin:auto}h1{text-align:center;margin:8px 0 4px;font-size:clamp(32px,9vw,48px);color:#ffd98a;letter-spacing:.08em}.sub{text-align:center;color:#f3c6c6;margin-bottom:16px}
 .panel{background:#ffffff12;border:1px solid #ffd98a3d;border-radius:24px;padding:20px;box-shadow:0 24px 70px #0009}.hidden{display:none!important}.note{color:#e8caca;line-height:1.7}
 label{display:block;color:#ffd98a;font-weight:700;margin:14px 0 8px}input{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:17px}
-.playerRow{display:grid;grid-template-columns:1fr 44px;gap:8px;margin:8px 0}button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#e11d48,#991b1b);width:100%;margin-top:14px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}.iconBtn{padding:0;border-radius:14px;background:#ffffff18;margin:0}
+.playerRow{display:grid;grid-template-columns:40px 1fr 44px;gap:8px;margin:8px 0;align-items:center}.dragHandle{text-align:center;font-size:22px;cursor:grab;touch-action:none;user-select:none;padding:10px 0;background:#ffffff14;border-radius:12px}.playerRow.dragging{opacity:.6}select{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:17px}#announce{text-align:center;padding:26px 10px;border-radius:24px;background:#dc262644;border:1px solid #fca5a5;margin:10px 0}#announce .secs{font-size:64px;font-weight:900;color:#ffd98a}button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#e11d48,#991b1b);width:100%;margin-top:14px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}.iconBtn{padding:0;border-radius:14px;background:#ffffff18;margin:0}
 #circle{position:relative;height:min(92vw,480px);margin:8px auto}.seat{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center;padding:10px 6px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff26;transition:.2s}.seat b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat small{color:#d9bbbb}.seat.holder{background:#dc262655;border-color:#fca5a5;box-shadow:0 0 34px #ef444488;transform:translate(-50%,-50%) scale(1.12)}.seat.out{opacity:.32;filter:grayscale(1)}
 #bombZone{touch-action:none;user-select:none;text-align:center;padding:10px;border-radius:24px;background:#00000035;border:1px dashed #ffd98a55;cursor:grab}#bomb{font-size:92px;line-height:1;display:inline-block;filter:drop-shadow(0 16px 24px #000a)}#bomb.hot{animation:shake .16s infinite}@keyframes shake{25%{transform:translate(3px,-2px) rotate(3deg)}75%{transform:translate(-3px,2px) rotate(-3deg)}}
 .big{text-align:center;font-size:27px;font-weight:900;color:#ffd98a}.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px}.passBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.score{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #ffffff1c;font-size:18px}
@@ -26,31 +26,50 @@ label{display:block;color:#ffd98a;font-weight:700;margin:14px 0 8px}input{width:
 }
 </style></head><body><main class="wrap">
 <h1>傳炸彈</h1><div class="sub">知心派對遊戲・圍圈傳，爆嗰陣揸住就出局</div>
-<section class="panel" id="setup"><p class="note">大家圍圈坐好，按座位順序入名。炸彈會隨機計時，唔會顯示剩幾多秒，只會越嚟越震、越嚟越熱。揸住炸彈嘅人向左或向右滑，就可以傳俾隔籬嗰位。</p>
+<section class="panel" id="setup"><p class="note">大家圍圈坐好，按座位順序入名。每回合開始前會先講明炸彈幾多秒後爆炸，開始之後唔會顯示剩餘時間，要靠心算。揸住炸彈嘅人用手指拉住炸彈向左或向右拖，鬆手就傳俾隔籬嗰位。</p>
 <label>玩家（3–12 人，按座位順序）</label><div id="players"></div>
-<button class="secondary" id="add">＋ 加一位玩家</button><button id="start">開始傳炸彈</button></section>
+<button class="secondary" id="add">＋ 加一位玩家</button>
+<label>爆炸時間</label><select id="durationMode"><option value="random">每回合隨機 25–60 秒（開始前公佈）</option><option value="30">固定 30 秒</option><option value="45">固定 45 秒</option><option value="60">固定 60 秒</option></select>
+<p class="note">拖動名字左邊嘅 ☰ 可以調座位順序。主持確認座位同實際圍圈位置一致之後，先可以開始。</p>
+<button class="secondary" id="confirmSeat">✓ 主持確認座位</button><button id="start" disabled>開始傳炸彈</button></section>
 
 <section class="panel hidden" id="game"><div class="big" id="status"></div><div class="toast" id="toast"></div><div id="circle"></div>
-<div id="bombZone"><div id="bomb">💣</div><div>← 向左滑傳俾左邊　｜　向右滑傳俾右邊 →</div><small>揸太耐會燙手，快啲傳走佢！</small></div>
+<div id="announce" class="hidden"></div><div id="bombZone"><div id="bomb">💣</div><div>用手指拉住炸彈向左或向右拖，鬆手傳出</div><small>揸太耐會燙手，快啲傳走佢！</small></div>
 <div class="passBtns"><button id="passLeft">⬅ 傳去左邊</button><button id="passRight">傳去右邊 ➡</button></div>
 <button class="secondary" id="quit">結束遊戲</button></section>
 
 <section class="panel hidden" id="result"><div class="big" id="winner"></div><div id="scores"></div><button id="again">再玩一局</button><button class="secondary" id="back">更改玩家</button></section>
 </main><script>
 const $=id=>document.getElementById(id);let players=[],holder=0,deadline=0,raf=0,holdSince=0,lastTick=0,shield=false,round=1;
-function addPlayer(n=''){if($('players').children.length>=12)return alert('最多 12 位玩家');const r=document.createElement('div');r.className='playerRow';r.innerHTML=`<input maxlength="10" placeholder="玩家名字" value="${n}"><button class="iconBtn">×</button>`;r.querySelector('button').onclick=()=>{if($('players').children.length<=3)return alert('至少要 3 位玩家');r.remove()};$('players').appendChild(r)}
-['玩家 1','玩家 2','玩家 3','玩家 4','玩家 5','玩家 6'].forEach(addPlayer);$('add').onclick=()=>addPlayer();
+let seatConfirmed=false;function resetSeat(){seatConfirmed=false;$('start').disabled=true;$('confirmSeat').textContent='✓ 主持確認座位'}
+function addPlayer(n=''){if($('players').children.length>=12)return alert('最多 12 位玩家');const r=document.createElement('div');r.className='playerRow';r.innerHTML=`<div class="dragHandle">☰</div><input maxlength="10" placeholder="玩家名字" value="${n}"><button class="iconBtn">×</button>`;
+r.querySelector('button').onclick=()=>{if($('players').children.length<=3)return alert('至少要 3 位玩家');r.remove();resetSeat()};
+r.querySelector('input').oninput=resetSeat;
+const h=r.querySelector('.dragHandle');h.addEventListener('pointerdown',e=>{e.preventDefault();h.setPointerCapture(e.pointerId);r.classList.add('dragging');
+ const move=ev=>{const rows=[...$('players').children];for(const row of rows){if(row===r)continue;const b=row.getBoundingClientRect();if(ev.clientY<b.top+b.height/2&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING){$('players').insertBefore(r,row);break}if(ev.clientY>b.top+b.height/2&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_PRECEDING){$('players').insertBefore(row,r);break}}};
+ const up=()=>{r.classList.remove('dragging');h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',up);resetSeat()};
+ h.addEventListener('pointermove',move);h.addEventListener('pointerup',up)});
+$('players').appendChild(r);resetSeat()}
+['玩家 1','玩家 2','玩家 3','玩家 4','玩家 5','玩家 6'].forEach(addPlayer);$('add').onclick=()=>addPlayer();$('confirmSeat').onclick=()=>{seatConfirmed=true;$('start').disabled=false;$('confirmSeat').textContent='✓ 座位已確認，可以開始'};
 function show(id){['setup','game','result'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
 function alive(){return players.map((p,i)=>i).filter(i=>!players[i].out)}
 function render(){const c=$('circle');c.innerHTML='';players.forEach((p,i)=>{const a=(i/players.length)*Math.PI*2-Math.PI/2,d=document.createElement('div');d.className='seat'+(i===holder?' holder':'')+(p.out?' out':'');d.style.left=(50+40*Math.cos(a))+'%';d.style.top=(50+40*Math.sin(a))+'%';d.innerHTML=`<b>${p.name}</b><small>${p.out?'💥 出局':i===holder?'💣 有炸彈':'無炸彈'}<br>${p.score} 分</small>`;c.appendChild(d)});$('status').textContent=`第 ${round} 回合・${players[holder].name} 揸住炸彈！`}
 function beep(f=880,d=.06){try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)()),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.08,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d)}catch(e){}}
-function startRound(){const a=alive();if(a.length<=1)return finish();holder=a[Math.floor(Math.random()*a.length)];deadline=Date.now()+(25+Math.random()*35)*1000;holdSince=Date.now();shield=false;$('toast').textContent='炸彈已點著……唔知幾時爆！';render();cancelAnimationFrame(raf);loop()}
-function loop(){const now=Date.now(),left=deadline-now;if(left<=0)return explode();const heat=left<8000;$('bomb').classList.toggle('hot',heat||now-holdSince>6000);const interval=left<5000?350:left<12000?650:1100;if(now-lastTick>interval){lastTick=now;beep(left<5000?1250:760,.045);if(navigator.vibrate&&left<5000)navigator.vibrate(25)}raf=requestAnimationFrame(loop)}
+function startRound(){const a=alive();if(a.length<=1)return finish();holder=a[Math.floor(Math.random()*a.length)];shield=false;render();cancelAnimationFrame(raf);
+ const mode=$('durationMode').value,secs=mode==='random'?25+Math.floor(Math.random()*36):+mode;
+ const ann=$('announce');ann.classList.remove('hidden');ann.innerHTML=`<div>第 ${round} 回合</div><div class="secs">${secs} 秒</div><div>炸彈將於 ${secs} 秒後爆炸<br>記住秒數，開始之後靠心算！</div>`;
+ $('toast').textContent='準備好未？';$('bombZone').style.opacity=.35;
+ setTimeout(()=>{ann.classList.add('hidden');$('bombZone').style.opacity=1;deadline=Date.now()+secs*1000;holdSince=Date.now();lastTick=Date.now();$('toast').textContent='炸彈已點著，開始心算！';loop()},3000)}
+function loop(){const now=Date.now();if(now>=deadline)return explode();$('bomb').classList.toggle('hot',now-holdSince>6000);if(now-lastTick>1000){lastTick=now;beep(760,.04)}raf=requestAnimationFrame(loop)}
 function neighbour(dir){let i=holder;do{i=(i+dir+players.length)%players.length}while(players[i].out);return i}
-function pass(dir){if($('game').classList.contains('hidden'))return;const held=(Date.now()-holdSince)/1000;players[holder].score+=held<2?15:held<5?10:held<8?5:0;holder=neighbour(dir);holdSince=Date.now();beep(520,.08);if(navigator.vibrate)navigator.vibrate(40);
+function pass(dir){if($('game').classList.contains('hidden')||!$('announce').classList.contains('hidden'))return;const held=(Date.now()-holdSince)/1000;players[holder].score+=held<2?15:held<5?10:held<8?5:0;holder=neighbour(dir);holdSince=Date.now();beep(520,.08);if(navigator.vibrate)navigator.vibrate(40);
  const r=Math.random();if(r<.08){deadline-=5000;$('toast').textContent='⚡ 突然加速！炸彈好似快爆咗！'}else if(r<.16){deadline+=5000;$('toast').textContent='🧊 冷卻一下，爭取多啲時間！'}else if(r<.22){shield=true;$('toast').textContent='🛡️ 護盾出現！今回合爆咗都唔出局！'}else if(r<.30){$('toast').textContent='🎤 挑戰：講一個同左邊玩家有關嘅詞，先可以再傳！'}else $('toast').textContent='傳咗俾 '+players[holder].name+'！';render()}
 $('passLeft').onclick=()=>pass(-1);$('passRight').onclick=()=>pass(1);
-let sx=null;$('bombZone').addEventListener('pointerdown',e=>sx=e.clientX);$('bombZone').addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>45)pass(dx>0?1:-1)});
+let sx=null;const bombEl=$('bomb');
+$('bombZone').addEventListener('pointerdown',e=>{sx=e.clientX;bombEl.style.transition='none'});
+$('bombZone').addEventListener('pointermove',e=>{if(sx===null)return;const dx=Math.max(-130,Math.min(130,e.clientX-sx));bombEl.style.transform=`translateX(${dx}px) rotate(${dx/6}deg) scale(${1+Math.abs(dx)/600})`});
+const endDrag=e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;bombEl.style.transition='transform .25s';bombEl.style.transform='';if(Math.abs(dx)>65)pass(dx>0?1:-1)};
+$('bombZone').addEventListener('pointerup',endDrag);$('bombZone').addEventListener('pointercancel',endDrag);
 function explode(){cancelAnimationFrame(raf);beep(90,.5);if(navigator.vibrate)navigator.vibrate([200,80,300]);$('bomb').textContent='💥';
  if(shield){$('toast').textContent=`🛡️ ${players[holder].name} 用護盾擋住咗，冇出局！`;setTimeout(()=>{$('bomb').textContent='💣';round++;startRound()},1800);return}
  players[holder].out=true;alive().forEach(i=>players[i].score+=30);$('toast').textContent=`💥 爆啦！${players[holder].name} 出局！`;render();

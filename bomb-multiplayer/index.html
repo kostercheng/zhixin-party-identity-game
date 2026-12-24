@@ -12,7 +12,7 @@ button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight
 #myStatus{text-align:center;padding:26px 10px;border-radius:24px;background:#14532d55;border:1px solid #4ade8066;transition:.2s}#myStatus.bomb{background:#dc262666;border-color:#fca5a5;box-shadow:0 0 40px #ef444488}#myStatus.out{opacity:.5;filter:grayscale(1)}
 #myEmoji{font-size:96px;line-height:1.1}#myText{font-size:30px;font-weight:900}.hot{animation:shake .16s infinite;display:inline-block}@keyframes shake{25%{transform:translate(3px,-2px) rotate(3deg)}75%{transform:translate(-3px,2px) rotate(-3deg)}}
 #swipeZone{touch-action:none;user-select:none;text-align:center;padding:18px;border-radius:24px;border:1px dashed #ffd98a55;margin-top:14px;background:#00000035}.passBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px;margin:10px}.seats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}.seat{padding:8px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26}.seat.holder{background:#dc262655;border-color:#fca5a5}.seat.out{opacity:.35}
+.dragHandle{cursor:grab;touch-action:none;user-select:none;padding:6px 10px;background:#ffffff14;border-radius:10px;margin-right:8px}.player.dragging{opacity:.6}select{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:17px}.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px;margin:10px}.seats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}.seat{padding:8px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26}.seat.holder{background:#dc262655;border-color:#fca5a5}.seat.out{opacity:.35}
 
 @media (max-width:400px),(max-height:620px){
  body{padding:8px}h1{font-size:26px;margin:2px 0}.sub{font-size:13px;margin-bottom:8px}
@@ -43,14 +43,17 @@ button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight
 <div class="note" style="text-align:center">房號（叫朋友輸入呢個碼加入）</div><div class="bigCode" id="codeText"></div>
 <button class="secondary" id="shareBtn">分享加入連結</button>
 <label>已加入玩家（按座位順序）</label><div id="lobbyPlayers"></div>
-<button id="startBtn">開始遊戲</button>
+<div id="hostLobby"><label>爆炸時間</label><select id="durationMode"><option value="random">每回合隨機 25–60 秒（開始前公佈）</option><option value="30">固定 30 秒</option><option value="45">固定 45 秒</option><option value="60">固定 60 秒</option></select>
+<p class="note">主持可以拖動玩家左邊嘅 ☰ 調座位順序，同實際圍圈位置對好之後，禁確認座位先可以開始。</p>
+<button class="secondary" id="confirmSeat">✓ 主持確認座位</button></div>
+<button id="startBtn" disabled>開始遊戲</button>
 <p class="note" id="lobbyMsg">至少 3 人先可以開始。主持人部手機要保持開住遊戲，唔好熄畫面。</p>
 </section>
 
 <section class="panel hidden" id="game">
 <div class="toast" id="toast"></div>
 <div id="myStatus"><div id="myEmoji">😌</div><div id="myText">無炸彈</div><div id="mySub" class="note"></div></div>
-<div id="swipeZone">← 向左滑傳俾左邊　｜　向右滑傳俾右邊 →</div>
+<div id="swipeZone">用手指拉住炸彈向左或向右拖，鬆手傳出</div>
 <div class="passBtns"><button id="passLeft">⬅ 傳去左邊</button><button id="passRight">傳去右邊 ➡</button></div>
 <div class="seats" id="seats"></div>
 <button class="secondary hidden" id="againBtn">再玩一局（主持）</button>
@@ -77,7 +80,7 @@ function connect(cb){
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
 $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={phase:'lobby',hostId:myId,players:[{id:myId,name:n,out:false,score:0}],holderId:null,round:1,toast:'',heat:0,shield:false};
+ state={phase:'lobby',hostId:myId,players:[{id:myId,name:n,out:false,score:0}],holderId:null,round:1,toast:'',shield:false,seatingConfirmed:false,announceSeconds:null};
  connect(()=>{publishState();show('lobby');setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
  connect(()=>{const sendJoin=()=>{if(!state)client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:1})};sendJoin();const joinTimer=setInterval(()=>{if(state){clearInterval(joinTimer)}else sendJoin()},3000);$('homeMsg').textContent='已連線，尋找房間中……請確認主持部機開住遊戲頁面。';setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到房間回應，請確認房號正確、主持部機開住遊戲。'},6000)})};
@@ -85,7 +88,7 @@ function hostAction(m){
  if(m.type==='join'){if(state.players.some(p=>p.id===m.id)){publishState();return}
    if(state.phase!=='lobby')return; if(state.players.length>=12)return;
    let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
-   state.players.push({id:m.id,name,out:false,score:0});publishState();return}
+   state.players.push({id:m.id,name,out:false,score:0});state.seatingConfirmed=false;publishState();return}
  if(m.type==='pass'&&state.phase==='playing'&&m.from===state.holderId)hostPass(m.dir);
 }
 function aliveIdx(){return state.players.map((p,i)=>i).filter(i=>!state.players[i].out)}
@@ -100,13 +103,14 @@ function hostPass(dir){const held=(Date.now()-holdSince)/1000,cur=state.players.
  else state.toast='炸彈傳咗出去！';
  publishState()}
 function startRound(){const a=aliveIdx();if(a.length<=1)return finishGame();
- state.phase='playing';state.holderId=state.players[a[Math.floor(Math.random()*a.length)]].id;
- deadline=Date.now()+(25+Math.random()*35)*1000;holdSince=Date.now();shield=false;state.shield=false;state.heat=0;lastHeat=-1;
- state.toast=`第 ${state.round} 回合，炸彈已點著……`;publishState();
- clearInterval(timerInt);timerInt=setInterval(()=>{const left=deadline-Date.now();
-   if(left<=0){clearInterval(timerInt);explode();return}
-   const heat=left<5000?3:left<12000?2:left<22000?1:0;
-   if(heat!==lastHeat){lastHeat=heat;state.heat=heat;publishState()}},400)}
+ state.holderId=state.players[a[Math.floor(Math.random()*a.length)]].id;
+ const mode=$('durationMode')?$('durationMode').value:'random',secs=mode==='random'?25+Math.floor(Math.random()*36):+mode;
+ shield=false;state.shield=false;state.phase='announce';state.announceSeconds=secs;
+ state.toast=`第 ${state.round} 回合：炸彈將於 ${secs} 秒後爆炸，記住秒數靠心算！`;publishState();
+ clearInterval(timerInt);
+ setTimeout(()=>{state.phase='playing';state.announceSeconds=null;state.toast='炸彈已點著，開始心算！';
+  deadline=Date.now()+secs*1000;holdSince=Date.now();publishState();
+  timerInt=setInterval(()=>{if(Date.now()>=deadline){clearInterval(timerInt);explode()}},250)},3500)}
 function explode(){state.phase='exploded';const holder=state.players.find(p=>p.id===state.holderId);
  if(shield){state.toast=`🛡️ ${holder.name} 用護盾擋住咗，冇出局！`;publishState();setTimeout(()=>{state.round++;startRound()},2200);return}
  holder.out=true;aliveIdx().forEach(i=>state.players[i].score+=30);
@@ -114,7 +118,8 @@ function explode(){state.phase='exploded';const holder=state.players.find(p=>p.i
  setTimeout(()=>{if(aliveIdx().length<=1)finishGame();else{state.round++;startRound()}},2400)}
 function finishGame(){clearInterval(timerInt);state.phase='finished';const w=state.players[aliveIdx()[0]];
  if(w)w.score+=100;state.toast=w?`🏆 ${w.name} 係最後生存者！`:'遊戲結束';publishState()}
-$('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<3)return alert('至少要 3 位玩家');
+$('confirmSeat').onclick=()=>{if(!isHost)return;state.seatingConfirmed=true;publishState()};
+$('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<3)return alert('至少要 3 位玩家');if(!state.seatingConfirmed)return alert('主持要先確認座位');
  state.players.forEach(p=>{p.out=false;p.score=0});state.round=1;startRound()};
 $('againBtn').onclick=()=>$('startBtn').click();
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
@@ -122,11 +127,24 @@ $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?ro
 function sendPass(dir){if(!state||state.phase!=='playing'||state.holderId!==myId)return;
  if(isHost)hostPass(dir);else client.publish(topics().action,JSON.stringify({type:'pass',from:myId,dir}),{qos:1})}
 $('passLeft').onclick=()=>sendPass(-1);$('passRight').onclick=()=>sendPass(1);
-let sx=null;$('swipeZone').addEventListener('pointerdown',e=>sx=e.clientX);
-$('swipeZone').addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>45)sendPass(dx>0?1:-1)});
+let sx=null;const statusBox=$('myStatus');statusBox.style.touchAction='none';
+statusBox.addEventListener('pointerdown',e=>{if(!state||state.holderId!==myId||state.phase!=='playing')return;sx=e.clientX;$('myEmoji').style.transition='none'});
+statusBox.addEventListener('pointermove',e=>{if(sx===null)return;const dx=Math.max(-130,Math.min(130,e.clientX-sx));$('myEmoji').style.transform=`translateX(${dx}px) rotate(${dx/6}deg) scale(${1+Math.abs(dx)/600})`});
+const endDrag=e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;$('myEmoji').style.transition='transform .25s';$('myEmoji').style.transform='';if(Math.abs(dx)>65)sendPass(dx>0?1:-1)};
+statusBox.addEventListener('pointerup',endDrag);statusBox.addEventListener('pointercancel',endDrag);
 function render(){if(!state)return;$('codeText').textContent=code;
- $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span><span>${p.score} 分</span></div>`).join('');
- $('startBtn').classList.toggle('hidden',!isHost);
+ $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player" data-id="${p.id}"><span>${isHost?'<span class="dragHandle">☰</span>':''}${i+1}. ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span><span>${p.score} 分</span></div>`).join('');
+ if(isHost)document.querySelectorAll('#lobbyPlayers .dragHandle').forEach(h=>{h.addEventListener('pointerdown',e=>{e.preventDefault();const row=h.closest('.player');h.setPointerCapture(e.pointerId);row.classList.add('dragging');
+  const move=ev=>{document.querySelectorAll('#lobbyPlayers .player').forEach(other=>{if(other===row)return;const b=other.getBoundingClientRect();
+   if(ev.clientY<b.top+b.height/2&&row.compareDocumentPosition(other)&Node.DOCUMENT_POSITION_FOLLOWING)$('lobbyPlayers').insertBefore(row,other);
+   else if(ev.clientY>b.top+b.height/2&&row.compareDocumentPosition(other)&Node.DOCUMENT_POSITION_PRECEDING)$('lobbyPlayers').insertBefore(other,row)})};
+  const up=()=>{row.classList.remove('dragging');h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',up);
+   const order=[...document.querySelectorAll('#lobbyPlayers .player')].map(x=>x.dataset.id);
+   state.players.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));state.seatingConfirmed=false;publishState()};
+  h.addEventListener('pointermove',move);h.addEventListener('pointerup',up)})});
+ $('hostLobby').classList.toggle('hidden',!isHost);
+ $('confirmSeat').textContent=state.seatingConfirmed?'✓ 座位已確認，可以開始':'✓ 主持確認座位';
+ $('startBtn').classList.toggle('hidden',!isHost);$('startBtn').disabled=!state.seatingConfirmed;
  if(state.phase==='lobby'){show('lobby');return}
  show('game');$('toast').textContent=state.toast||'';
  const me=state.players.find(p=>p.id===myId),mine=state.holderId===myId;
@@ -136,13 +154,13 @@ function render(){if(!state)return;$('codeText').textContent=code;
  if(state.phase==='exploded'){$('myEmoji').textContent='💥';$('myText').textContent=mine?'爆咗！':'炸彈爆咗！';$('mySub').textContent=''}
  else if(state.phase==='finished'){$('myEmoji').textContent=me&&!me.out?'🏆':'💀';$('myText').textContent=state.toast;$('mySub').textContent=''}
  else if(me&&me.out){$('myEmoji').textContent='💀';$('myText').textContent='你已出局';$('mySub').textContent='繼續睇住其他人玩啦'}
- else if(mine){$('myEmoji').innerHTML='<span class="'+(state.heat>=2?'hot':'')+'">💣</span>';$('myText').textContent='你有炸彈！快傳！';
+ else if(state.phase==='announce'){$('myEmoji').textContent='💣';$('myText').textContent=state.announceSeconds+' 秒後爆炸';$('mySub').textContent='記住秒數，開始之後靠心算，唔會顯示剩餘時間'}
+ else if(mine){$('myEmoji').innerHTML='<span>💣</span>';$('myText').textContent='你有炸彈！快傳！';
    const i=state.players.findIndex(p=>p.id===myId);let l=i,r=i;do{l=(l-1+state.players.length)%state.players.length}while(state.players[l].out);do{r=(r+1)%state.players.length}while(state.players[r].out);
    $('mySub').textContent=`左邊：${state.players[l].name}　｜　右邊：${state.players[r].name}`+(state.shield?'　🛡️ 有護盾':'')}
- else{$('myEmoji').textContent='😌';$('myText').textContent='無炸彈';$('mySub').textContent='留意畫面，隨時傳到你手'+(state.heat>=3?'・炸彈就快爆啦！':'')}
+ else{$('myEmoji').textContent='😌';$('myText').textContent='無炸彈';$('mySub').textContent='留意畫面，隨時傳到你手，靠心算幾時爆'}
  $('passLeft').disabled=$('passRight').disabled=!mine||state.phase!=='playing';
  $('seats').innerHTML=state.players.map(p=>`<span class="seat ${p.id===state.holderId?'holder':''} ${p.out?'out':''}">${p.id===state.holderId?'💣 ':''}${p.name}・${p.score}分</span>`).join('');
  $('againBtn').classList.toggle('hidden',!(isHost&&state.phase==='finished'));
- if(state.phase==='playing'&&state.heat>=2)beep(state.heat>=3?1250:900,.05);
 }
 </script></body></html>
