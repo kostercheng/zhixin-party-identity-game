@@ -98,8 +98,26 @@ function hostAction(m){if(m.type!=='join')return;
  let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
  state.players.push({id:m.id,name,guessed:false,score:0,revealed:null});publishState()}
 function shuffle(a){return[...a].sort(()=>Math.random()-.5)}
+const extraPools={
+animal:['海馬','章魚小丸子店長','孔雀','鴕鳥','鯨魚','海獅','山羊','綿羊','乳牛','馬','驢','雞','鴨','鵝','火雞','老鼠','倉鼠','金魚','鯉魚','螃蟹','龍蝦','八爪魚','海星','珊瑚','蝸牛','螞蟻','蜘蛛','蚊','蒼蠅','蜻蜓'],
+job:['空姐','機師','船長','漁夫','礦工','電工','水喉匠','木匠','裁縫','珠寶設計師','漫畫家','作家','詩人','音樂家','指揮家','小丑','馴獸師','守門員','裁判','教練','模特兒','主播','導遊','翻譯員','會計師','銀行家','地產經紀','保安員','清潔工','送貨員'],
+food:['雲吞麵','牛腩麵','腸粉','蘿蔔糕','芋頭糕','馬蹄糕','年糕','湯圓','芝麻糊','楊枝甘露','芒果布甸','豆腐花','涼粉','龜苓膏','西多士','菠蘿油','餐蛋麵','沙嗲牛肉麵','咖喱魚蛋','碗仔翅','臭豆腐','炸雞髀','燒鵝','叉燒','白切雞','咕嚕肉','麻婆豆腐','小籠包','生煎包','鍋貼'],
+object:['雪櫃貼','鬧鐘','枱燈','梳化','床','衣櫃','書櫃','電視遙控','冷氣機','暖爐','電飯煲','微波爐','焗爐','多士爐','咖啡機','榨汁機','吸塵機','拖把','掃把','垃圾桶','花瓶','相架','日曆','地氈','窗簾','門鎖','門鈴','信箱','單車頭盔','行李箱'],
+character:['關公','張飛','劉備','曹操','周瑜','貂蟬','西施','楊貴妃','武則天','秦始皇','漢武帝','李白','杜甫','蘇軾','岳飛','文天祥','鄭成功','林則徐','孫中山','魯迅','金庸','李小龍','成龍','周星馳','梅艷芳','張國榮','鄧麗君','劉德華','周潤發','梁朝偉'],
+christmas:['聖誕老人村村長','馴鹿魯道夫','雪橇犬','聖誕老人助手','包裝禮物員','聖誕市集攤主','唱聖誕歌的人','堆雪人的人','打雪仗冠軍','聖誕老人司機']};
+Object.keys(extraPools).forEach(k=>{if(pools[k])pools[k]=[...new Set([...pools[k],...extraPools[k]])]});
+pools.mixed=[...new Set([...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character])];
+function pickIdentities(pool,count){
+ let hist=[];try{hist=JSON.parse(localStorage.getItem('identityHistory')||'[]')}catch(e){}
+ let fresh=pool.filter(x=>!hist.includes(x));
+ if(fresh.length<count){hist=[];fresh=[...pool]}
+ const picked=shuffle(fresh).slice(0,count);
+ hist=[...hist,...picked].slice(-120);
+ try{localStorage.setItem('identityHistory',JSON.stringify(hist))}catch(e){}
+ return picked}
+
 function startGame(){if(state.players.length<3)return alert('至少要 3 位玩家');
- const ids=shuffle(pools[state.category]||pools.mixed);identities={};finishedOrder=0;
+ const ids=pickIdentities(pools[state.category]||pools.mixed,state.players.length);identities={};finishedOrder=0;
  state.players.forEach((p,i)=>{identities[p.id]=ids[i];p.guessed=false;p.score=0;p.revealed=null});
  state.phase='playing';state.toast='身份已派好，開始描述同猜測！唔使計時，慢慢猜。';
  state.players.forEach(p=>{const others=state.players.filter(x=>x.id!==p.id).map(x=>({id:x.id,name:x.name,identity:identities[x.id]}));
