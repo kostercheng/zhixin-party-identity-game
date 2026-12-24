@@ -74,12 +74,12 @@ const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').valu
 let client=null,code='',isHost=false,state=null,myOthers=[],identities={},deadline=0,timerInt=null,finishedOrder=0;
 function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
 function topics(){return{state:`zhixin-identity/${code}/state`,action:`zhixin-identity/${code}/action`,priv:id=>`zhixin-identity/${code}/private/${id}`}}
-function publishState(){if(!isHost||!client)return;state.updated=Date.now();client.publish(topics().state,JSON.stringify(state),{qos:1,retain:true});render()}
+function publishState(){if(!isHost||!client)return;state.updated=Date.now();client.publish(topics().state,JSON.stringify(state),{qos:0,retain:true});render()}
 function connect(cb){
  if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請檢查網絡後重新整理。';return}
  $('homeMsg').textContent='連線中……';
  client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'zhixin-id-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:10000});
- client.on('connect',()=>{client.subscribe(topics().state,{qos:1});client.subscribe(topics().priv(myId),{qos:1});if(isHost)client.subscribe(topics().action,{qos:1});cb&&cb()});
+ client.on('connect',()=>{client.subscribe(topics().state,{qos:0});client.subscribe(topics().priv(myId),{qos:0});if(isHost)client.subscribe(topics().action,{qos:0});cb&&cb()});
  client.on('error',()=>{$('homeMsg').textContent='連線失敗，請檢查網絡再試。'});
  client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
   if(t===topics().state){if(!isHost){state=m;render()}}
@@ -91,7 +91,7 @@ $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array
  state={phase:'lobby',hostId:myId,category:$('category').value,players:[{id:myId,name:n,guessed:false,score:0,revealed:null}],timeLeft:180,toast:''};
  connect(()=>{publishState();show('lobby');setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
- connect(()=>{const sendJoin=()=>{if(!state)client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:1})};sendJoin();const joinTimer=setInterval(()=>{if(state){clearInterval(joinTimer)}else sendJoin()},3000);$('homeMsg').textContent='已連線，尋找房間中……請確認主持部機開住遊戲頁面。';
+ connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};sendJoin();const joinTimer=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId)){clearInterval(joinTimer)}else sendJoin()},2000);$('homeMsg').textContent='已連線，尋找房間中……請確認主持部機開住遊戲頁面。';
  setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到房間回應，請確認房號正確、主持部機開住遊戲。'},6000)})};
 function hostAction(m){if(m.type!=='join')return;
  if(state.players.some(p=>p.id===m.id)){publishState();return}
@@ -104,7 +104,7 @@ function startGame(){if(state.players.length<3)return alert('至少要 3 位玩�
  state.players.forEach((p,i)=>{identities[p.id]=ids[i];p.guessed=false;p.score=0;p.revealed=null});
  state.phase='playing';state.timeLeft=180;state.toast='身份已派好，開始描述同猜測！';deadline=Date.now()+180000;
  state.players.forEach(p=>{const others=state.players.filter(x=>x.id!==p.id).map(x=>({id:x.id,name:x.name,identity:identities[x.id]}));
-   if(p.id===myId)myOthers=others;else client.publish(topics().priv(p.id),JSON.stringify({others}),{qos:1,retain:true})});
+   if(p.id===myId)myOthers=others;else client.publish(topics().priv(p.id),JSON.stringify({others}),{qos:0,retain:true})});
  publishState();clearInterval(timerInt);
  timerInt=setInterval(()=>{state.timeLeft=Math.max(0,Math.round((deadline-Date.now())/1000));
    if(state.timeLeft<=0){clearInterval(timerInt);state.toast='時間到！主持可以揭曉，或者繼續慢慢猜。'}
