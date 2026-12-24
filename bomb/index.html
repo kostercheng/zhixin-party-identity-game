@@ -73,8 +73,8 @@ $('bombZone').addEventListener('pointerup',endDrag);$('bombZone').addEventListen
 function explode(){cancelAnimationFrame(raf);beep(90,.5);if(navigator.vibrate)navigator.vibrate([200,80,300]);$('bomb').textContent='💥';
  if(shield){$('toast').textContent=`🛡️ ${players[holder].name} 用護盾擋住咗，冇出局！`;setTimeout(()=>{$('bomb').textContent='💣';round++;startRound()},1800);return}
  players[holder].out=true;alive().forEach(i=>players[i].score+=30);$('toast').textContent=`💥 爆啦！${players[holder].name} 出局！`;render();
- setTimeout(()=>{$('bomb').textContent='💣';if(alive().length<=1)finish();else{round++;startRound()}},2200)}
-function finish(){cancelAnimationFrame(raf);const w=players[alive()[0]];if(w)w.score+=100;$('winner').textContent=w?`🏆 ${w.name} 係最後生存者！`:'遊戲結束';$('scores').innerHTML=[...players].sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${p.name}${p.out?'（出局）':''}</span><b>${p.score} 分</b></div>`).join('');show('result')}
+ setTimeout(()=>{$('bomb').textContent='💣';finish()},2200)}
+function finish(){cancelAnimationFrame(raf);$('winner').textContent=`💥 ${players.find(p=>p.out)?.name||''} 出局，遊戲結束！`;$('scores').innerHTML=[...players].sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${p.name}${p.out?'（出局）':''}</span><b>${p.score} 分</b></div>`).join('');show('result')}
 $('start').onclick=()=>{const names=[...$('players').querySelectorAll('input')].map((x,i)=>x.value.trim()||`玩家 ${i+1}`);if(new Set(names).size!==names.length)return alert('玩家名字不可以重複');players=names.map(name=>({name,out:false,score:0}));round=1;show('game');startRound()};
 $('again').onclick=()=>$('start').click();$('back').onclick=()=>show('setup');$('quit').onclick=()=>{cancelAnimationFrame(raf);show('setup')};
 </script></body></html>

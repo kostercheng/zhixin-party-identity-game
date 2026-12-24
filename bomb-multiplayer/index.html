@@ -115,9 +115,9 @@ function explode(){state.phase='exploded';const holder=state.players.find(p=>p.i
  if(shield){state.toast=`🛡️ ${holder.name} 用護盾擋住咗，冇出局！`;publishState();setTimeout(()=>{state.round++;startRound()},2200);return}
  holder.out=true;aliveIdx().forEach(i=>state.players[i].score+=30);
  state.toast=`💥 爆啦！${holder.name} 出局！`;publishState();
- setTimeout(()=>{if(aliveIdx().length<=1)finishGame();else{state.round++;startRound()}},2400)}
+ setTimeout(()=>finishGame(),2400)}
 function finishGame(){clearInterval(timerInt);state.phase='finished';const w=state.players[aliveIdx()[0]];
- if(w)w.score+=100;state.toast=w?`🏆 ${w.name} 係最後生存者！`:'遊戲結束';publishState()}
+ const loser=state.players.find(p=>p.out);state.toast=loser?`💥 ${loser.name} 出局，遊戲結束！`:'遊戲結束';publishState()}
 $('confirmSeat').onclick=()=>{if(!isHost)return;state.seatingConfirmed=true;publishState()};
 $('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<3)return alert('至少要 3 位玩家');if(!state.seatingConfirmed)return alert('主持要先確認座位');
  state.players.forEach(p=>{p.out=false;p.score=0});state.round=1;startRound()};
