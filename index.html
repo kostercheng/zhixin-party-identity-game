@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>知心派對・猜猜我是誰</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#7f1d3a,#1b0714 55%,#09030d);color:#fff7e8;padding:18px}
+.wrap{width:min(620px,100%);margin:auto}
+h1{text-align:center;margin:8px 0 4px;font-size:clamp(30px,8vw,46px);letter-spacing:.08em;color:#ffd98a;text-shadow:0 3px 24px #ff2d5566}
+.sub{text-align:center;color:#f3c6c6;margin-bottom:18px}
+.panel{background:#ffffff12;border:1px solid #ffd98a3d;border-radius:24px;padding:20px;box-shadow:0 24px 70px #0009;backdrop-filter:blur(8px)}
+.hidden{display:none!important}
+label{display:block;color:#ffd98a;font-weight:700;margin:16px 0 8px}
+select,input{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px 14px;font-size:17px;outline:none}
+.playerRow{display:grid;grid-template-columns:1fr 44px;gap:8px;margin:8px 0}
+.iconBtn{padding:0;border-radius:14px;background:#ffffff18;box-shadow:none;font-size:20px}
+button{border:0;border-radius:999px;padding:14px 24px;font-size:18px;font-weight:800;color:white;background:linear-gradient(135deg,#e11d48,#991b1b);box-shadow:0 12px 30px #e11d4855;cursor:pointer;width:100%;margin-top:14px}
+button.secondary{background:#ffffff1c;box-shadow:none;border:1px solid #ffffff2e}
+button:active{transform:scale(.98)}
+.note{color:#e8caca;line-height:1.7;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.person{background:#ffffff12;border:1px solid #ffffff24;border-radius:18px;padding:16px;text-align:center;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.person b{font-size:19px}.person span{font-size:26px;color:#ffd98a;font-weight:900}.person small{color:#d9bbbb}
+.person.done{opacity:.55;border-color:#4ade8088}.person.viewed{border-color:#ffd98a}
+.big{text-align:center;font-size:28px;color:#ffd98a;font-weight:900;margin:8px 0}
+.timer{text-align:center;font-size:54px;font-weight:900;letter-spacing:.06em;margin:8px}
+.hold{user-select:none;touch-action:none;background:linear-gradient(135deg,#f59e0b,#dc2626)}
+.score{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #ffffff1c;font-size:18px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>猜猜我是誰</h1>
+<div class="sub">知心派對遊戲・你看不到自己，但看得到所有人</div>
+
+<section class="panel" id="setup">
+  <p class="note">每位玩家頭頂都有一個秘密身份。輪流傳手機，每人只查看其他人的身份；之後大家互相描述、提問，猜中自己的身份為止。</p>
+  <label>題目類別</label>
+  <select id="category">
+    <option value="mixed">混合大雜燴</option>
+    <option value="animal">動物</option>
+    <option value="job">職業</option>
+    <option value="food">食物</option>
+    <option value="object">日常用品</option>
+    <option value="character">傳說／故事角色</option>
+  </select>
+  <label>玩家（3–10 人）</label>
+  <div id="players"></div>
+  <button class="secondary" id="addPlayer">＋ 加一位玩家</button>
+  <button id="start">開始派身份</button>
+</section>
+
+<section class="panel hidden" id="viewPhase">
+  <div class="big">輪流查看其他人</div>
+  <p class="note">把手機交給一位玩家。按住下方按鈕才會顯示其他人的身份，放手即隱藏。自己的身份永遠不會在這一頁出現。</p>
+  <label>現在是誰查看？</label>
+  <select id="viewer"></select>
+  <button class="hold" id="hold">按住查看其他人的身份</button>
+  <div class="grid" id="others"></div>
+  <button class="secondary" id="markViewed">我看完了，交給下一位</button>
+  <button id="toDiscuss">所有人都看完，開始猜</button>
+</section>
+
+<section class="panel hidden" id="discuss">
+  <div class="big">開始描述同猜測</div>
+  <div class="timer" id="timer">03:00</div>
+  <p class="note">大家輪流描述其他人的身份，或者回答問題。有人猜中自己時，由主持人按他的名字。越早猜中，分數越高。</p>
+  <div class="grid" id="guessGrid"></div>
+  <button class="secondary" id="pauseTimer">暫停計時</button>
+  <button id="finish">結束本局，揭曉全部</button>
+</section>
+
+<section class="panel hidden" id="result">
+  <div class="big">身份揭曉</div>
+  <div id="scores"></div>
+  <button id="again">再玩一局</button>
+  <button class="secondary" id="backSetup">更改玩家／類別</button>
+</section>
+</main>
+<script>
+const pools={
+animal:['熊貓','企鵝','長頸鹿','章魚','貓頭鷹','袋鼠','北極熊','海豚','蝴蝶','刺蝟','火烈鳥','樹懶','狐狸','鯊魚','青蛙','蜜蜂','大象','斑馬','貓','狗','兔子','烏龜','猴子','老虎','獅子','河馬','駱駝','浣熊','水母','蝙蝠'],
+job:['消防員','醫生','老師','廚師','太空人','偵探','魔術師','歌手','農夫','司機','畫家','程式員','護士','警察','建築師','記者','運動員','理髮師','郵差','科學家','演員','律師','工程師','攝影師','麵包師','獸醫','飛行員','舞蹈員','圖書管理員','救生員'],
+food:['壽司','薄餅','漢堡包','雪糕','西瓜','餃子','拉麵','蛋糕','薯條','珍珠奶茶','火鍋','三文治','朱古力','蘋果','香蕉','意粉','牛扒','沙律','雞蛋仔','菠蘿包','月餅','湯圓','燒賣','蛋撻','咖啡','檸檬茶','爆谷','冬甩','芝士','粟米'],
+object:['雨傘','牙刷','雪櫃','結他','相機','鬧鐘','鑰匙','眼鏡','背包','手機','電視','椅子','鏡子','剪刀','燈泡','枕頭','鞋','帽子','單車','飛機模型','書','筆','杯子','毛巾','風扇','洗衣機','遙控器','地圖','蠟燭','望遠鏡'],
+character:['孫悟空','嫦娥','哪吒','白雪公主','灰姑娘','超人','蜘蛛俠','哈利波特','聖誕老人','美人魚','吸血鬼','海盜','忍者','騎士','巫師','小紅帽','匹諾曹','阿拉丁','花木蘭','諸葛亮','唐僧','豬八戒','沙僧','牛魔王','鐵扇公主','玉皇大帝','龍王','月老','財神','土地公']
+};
+pools.mixed=[...pools.animal,...pools.job,...pools.food,...pools.object,...pools.character];
+const $=id=>document.getElementById(id);
+let players=[],timerInt=null,seconds=180,paused=false,finishedOrder=0;
+function addPlayer(name=''){
+  if($('players').children.length>=10)return alert('最多 10 位玩家');
+  const row=document.createElement('div');row.className='playerRow';
+  row.innerHTML=`<input maxlength="12" placeholder="玩家名字" value="${name}"><button class="iconBtn" aria-label="刪除">×</button>`;
+  row.querySelector('button').onclick=()=>{if($('players').children.length<=3)return alert('至少要 3 位玩家');row.remove()};
+  $('players').appendChild(row);
+}
+['玩家 1','玩家 2','玩家 3','玩家 4'].forEach(addPlayer);
+$('addPlayer').onclick=()=>addPlayer();
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function show(id){['setup','viewPhase','discuss','result'].forEach(x=>$(x).classList.toggle('hidden',x!==id));window.scrollTo({top:0,behavior:'smooth'})}
+$('start').onclick=()=>{
+  const names=[...$('players').querySelectorAll('input')].map((x,i)=>x.value.trim()||`玩家 ${i+1}`);
+  if(new Set(names).size!==names.length)return alert('玩家名字不可以重複');
+  const identities=shuffle(pools[$('category').value]);
+  players=names.map((name,i)=>({name,identity:identities[i],viewed:false,guessed:false,score:0}));
+  finishedOrder=0;
+  $('viewer').innerHTML=players.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
+  renderOthers(false);show('viewPhase');
+};
+function renderOthers(reveal){
+  const v=+$('viewer').value;
+  $('others').innerHTML=players.map((p,i)=>i===v?'':`<div class="person"><b>${p.name}</b><span>${reveal?p.identity:'？？？'}</span><small>他的身份</small></div>`).join('');
+}
+$('viewer').onchange=()=>renderOthers(false);
+const hold=$('hold');
+['pointerdown'].forEach(e=>hold.addEventListener(e,ev=>{ev.preventDefault();renderOthers(true)}));
+['pointerup','pointerleave','pointercancel'].forEach(e=>hold.addEventListener(e,()=>renderOthers(false)));
+$('markViewed').onclick=()=>{
+  const v=+$('viewer').value;players[v].viewed=true;renderOthers(false);
+  const next=players.findIndex(p=>!p.viewed);
+  if(next>=0)$('viewer').value=next;
+  else alert('所有人都看完了，可以開始猜！');
+};
+$('toDiscuss').onclick=()=>{
+  if(players.some(p=>!p.viewed)&&!confirm('還有玩家未標記看完，確定開始嗎？'))return;
+  seconds=180;paused=false;$('pauseTimer').textContent='暫停計時';renderGuess();show('discuss');startTimer();
+};
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function startTimer(){clearInterval(timerInt);$('timer').textContent=fmt(seconds);timerInt=setInterval(()=>{if(paused)return;seconds=Math.max(0,seconds-1);$('timer').textContent=fmt(seconds);if(seconds===0){clearInterval(timerInt);alert('時間到！可以揭曉，或者繼續慢慢猜。')}},1000)}
+$('pauseTimer').onclick=()=>{paused=!paused;$('pauseTimer').textContent=paused?'繼續計時':'暫停計時'};
+function renderGuess(){
+  $('guessGrid').innerHTML=players.map((p,i)=>`<div class="person ${p.guessed?'done':''}"><b>${p.name}</b><span>${p.guessed?p.identity:'？？？'}</span><small>${p.guessed?`猜中了・${p.score} 分`:'未猜中'}</small>${p.guessed?'':`<button onclick="markGuessed(${i})">他猜中了</button>`}</div>`).join('');
+}
+window.markGuessed=i=>{
+  const p=players[i];if(p.guessed)return;
+  if(!confirm(`${p.name} 真的猜中了嗎？按確定會揭曉他的身份。`))return;
+  p.guessed=true;finishedOrder++;p.score=Math.max(20,120-(finishedOrder-1)*20)+Math.floor(seconds/10);renderGuess();
+  if(players.every(x=>x.guessed))finishGame();
+};
+function finishGame(){
+  clearInterval(timerInt);show('result');
+  $('scores').innerHTML=[...players].sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${p.name}・${p.identity}</span><b>${p.guessed?p.score+' 分':'未猜中'}</b></div>`).join('');
+}
+$('finish').onclick=()=>{if(confirm('確定結束並揭曉全部身份嗎？'))finishGame()};
+$('again').onclick=()=>$('start').click();
+$('backSetup').onclick=()=>show('setup');
+</script>
+</body>
+</html>

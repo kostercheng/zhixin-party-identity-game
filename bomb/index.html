@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>知心派對・傳炸彈</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#7f1d1d,#16050a 58%,#07020a);color:#fff7e8;padding:18px}
+.wrap{width:min(640px,100%);margin:auto}h1{text-align:center;margin:8px 0 4px;font-size:clamp(32px,9vw,48px);color:#ffd98a;letter-spacing:.08em}.sub{text-align:center;color:#f3c6c6;margin-bottom:16px}
+.panel{background:#ffffff12;border:1px solid #ffd98a3d;border-radius:24px;padding:20px;box-shadow:0 24px 70px #0009}.hidden{display:none!important}.note{color:#e8caca;line-height:1.7}
+label{display:block;color:#ffd98a;font-weight:700;margin:14px 0 8px}input{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:17px}
+.playerRow{display:grid;grid-template-columns:1fr 44px;gap:8px;margin:8px 0}button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#e11d48,#991b1b);width:100%;margin-top:14px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}.iconBtn{padding:0;border-radius:14px;background:#ffffff18;margin:0}
+#circle{position:relative;height:min(92vw,480px);margin:8px auto}.seat{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center;padding:10px 6px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff26;transition:.2s}.seat b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat small{color:#d9bbbb}.seat.holder{background:#dc262655;border-color:#fca5a5;box-shadow:0 0 34px #ef444488;transform:translate(-50%,-50%) scale(1.12)}.seat.out{opacity:.32;filter:grayscale(1)}
+#bombZone{touch-action:none;user-select:none;text-align:center;padding:10px;border-radius:24px;background:#00000035;border:1px dashed #ffd98a55;cursor:grab}#bomb{font-size:92px;line-height:1;display:inline-block;filter:drop-shadow(0 16px 24px #000a)}#bomb.hot{animation:shake .16s infinite}@keyframes shake{25%{transform:translate(3px,-2px) rotate(3deg)}75%{transform:translate(-3px,2px) rotate(-3deg)}}
+.big{text-align:center;font-size:27px;font-weight:900;color:#ffd98a}.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px}.passBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.score{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #ffffff1c;font-size:18px}
+</style></head><body><main class="wrap">
+<h1>傳炸彈</h1><div class="sub">知心派對遊戲・圍圈傳，爆嗰陣揸住就出局</div>
+<section class="panel" id="setup"><p class="note">大家圍圈坐好，按座位順序入名。炸彈會隨機計時，唔會顯示剩幾多秒，只會越嚟越震、越嚟越熱。揸住炸彈嘅人向左或向右滑，就可以傳俾隔籬嗰位。</p>
+<label>玩家（3–12 人，按座位順序）</label><div id="players"></div>
+<button class="secondary" id="add">＋ 加一位玩家</button><button id="start">開始傳炸彈</button></section>
+
+<section class="panel hidden" id="game"><div class="big" id="status"></div><div class="toast" id="toast"></div><div id="circle"></div>
+<div id="bombZone"><div id="bomb">💣</div><div>← 向左滑傳俾左邊　｜　向右滑傳俾右邊 →</div><small>揸太耐會燙手，快啲傳走佢！</small></div>
+<div class="passBtns"><button id="passLeft">⬅ 傳去左邊</button><button id="passRight">傳去右邊 ➡</button></div>
+<button class="secondary" id="quit">結束遊戲</button></section>
+
+<section class="panel hidden" id="result"><div class="big" id="winner"></div><div id="scores"></div><button id="again">再玩一局</button><button class="secondary" id="back">更改玩家</button></section>
+</main><script>
+const $=id=>document.getElementById(id);let players=[],holder=0,deadline=0,raf=0,holdSince=0,lastTick=0,shield=false,round=1;
+function addPlayer(n=''){if($('players').children.length>=12)return alert('最多 12 位玩家');const r=document.createElement('div');r.className='playerRow';r.innerHTML=`<input maxlength="10" placeholder="玩家名字" value="${n}"><button class="iconBtn">×</button>`;r.querySelector('button').onclick=()=>{if($('players').children.length<=3)return alert('至少要 3 位玩家');r.remove()};$('players').appendChild(r)}
+['玩家 1','玩家 2','玩家 3','玩家 4','玩家 5','玩家 6'].forEach(addPlayer);$('add').onclick=()=>addPlayer();
+function show(id){['setup','game','result'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
+function alive(){return players.map((p,i)=>i).filter(i=>!players[i].out)}
+function render(){const c=$('circle');c.innerHTML='';players.forEach((p,i)=>{const a=(i/players.length)*Math.PI*2-Math.PI/2,d=document.createElement('div');d.className='seat'+(i===holder?' holder':'')+(p.out?' out':'');d.style.left=(50+40*Math.cos(a))+'%';d.style.top=(50+40*Math.sin(a))+'%';d.innerHTML=`<b>${p.name}</b><small>${p.out?'💥 出局':i===holder?'💣 有炸彈':'無炸彈'}<br>${p.score} 分</small>`;c.appendChild(d)});$('status').textContent=`第 ${round} 回合・${players[holder].name} 揸住炸彈！`}
+function beep(f=880,d=.06){try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)()),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.08,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d)}catch(e){}}
+function startRound(){const a=alive();if(a.length<=1)return finish();holder=a[Math.floor(Math.random()*a.length)];deadline=Date.now()+(25+Math.random()*35)*1000;holdSince=Date.now();shield=false;$('toast').textContent='炸彈已點著……唔知幾時爆！';render();cancelAnimationFrame(raf);loop()}
+function loop(){const now=Date.now(),left=deadline-now;if(left<=0)return explode();const heat=left<8000;$('bomb').classList.toggle('hot',heat||now-holdSince>6000);const interval=left<5000?350:left<12000?650:1100;if(now-lastTick>interval){lastTick=now;beep(left<5000?1250:760,.045);if(navigator.vibrate&&left<5000)navigator.vibrate(25)}raf=requestAnimationFrame(loop)}
+function neighbour(dir){let i=holder;do{i=(i+dir+players.length)%players.length}while(players[i].out);return i}
+function pass(dir){if($('game').classList.contains('hidden'))return;const held=(Date.now()-holdSince)/1000;players[holder].score+=held<2?15:held<5?10:held<8?5:0;holder=neighbour(dir);holdSince=Date.now();beep(520,.08);if(navigator.vibrate)navigator.vibrate(40);
+ const r=Math.random();if(r<.08){deadline-=5000;$('toast').textContent='⚡ 突然加速！炸彈好似快爆咗！'}else if(r<.16){deadline+=5000;$('toast').textContent='🧊 冷卻一下，爭取多啲時間！'}else if(r<.22){shield=true;$('toast').textContent='🛡️ 護盾出現！今回合爆咗都唔出局！'}else if(r<.30){$('toast').textContent='🎤 挑戰：講一個同左邊玩家有關嘅詞，先可以再傳！'}else $('toast').textContent='傳咗俾 '+players[holder].name+'！';render()}
+$('passLeft').onclick=()=>pass(-1);$('passRight').onclick=()=>pass(1);
+let sx=null;$('bombZone').addEventListener('pointerdown',e=>sx=e.clientX);$('bombZone').addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>45)pass(dx>0?1:-1)});
+function explode(){cancelAnimationFrame(raf);beep(90,.5);if(navigator.vibrate)navigator.vibrate([200,80,300]);$('bomb').textContent='💥';
+ if(shield){$('toast').textContent=`🛡️ ${players[holder].name} 用護盾擋住咗，冇出局！`;setTimeout(()=>{$('bomb').textContent='💣';round++;startRound()},1800);return}
+ players[holder].out=true;alive().forEach(i=>players[i].score+=30);$('toast').textContent=`💥 爆啦！${players[holder].name} 出局！`;render();
+ setTimeout(()=>{$('bomb').textContent='💣';if(alive().length<=1)finish();else{round++;startRound()}},2200)}
+function finish(){cancelAnimationFrame(raf);const w=players[alive()[0]];if(w)w.score+=100;$('winner').textContent=w?`🏆 ${w.name} 係最後生存者！`:'遊戲結束';$('scores').innerHTML=[...players].sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${p.name}${p.out?'（出局）':''}</span><b>${p.score} 分</b></div>`).join('');show('result')}
+$('start').onclick=()=>{const names=[...$('players').querySelectorAll('input')].map((x,i)=>x.value.trim()||`玩家 ${i+1}`);if(new Set(names).size!==names.length)return alert('玩家名字不可以重複');players=names.map(name=>({name,out:false,score:0}));round=1;show('game');startRound()};
+$('again').onclick=()=>$('start').click();$('back').onclick=()=>show('setup');$('quit').onclick=()=>{cancelAnimationFrame(raf);show('setup')};
+</script></body></html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>知心派對・傳炸彈（每人一部手機版）</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#7f1d1d,#16050a 58%,#07020a);color:#fff7e8;padding:18px}
+.wrap{width:min(620px,100%);margin:auto}h1{text-align:center;margin:8px 0 4px;font-size:clamp(32px,9vw,48px);color:#ffd98a;letter-spacing:.08em}.sub{text-align:center;color:#f3c6c6;margin-bottom:16px}
+.panel{background:#ffffff12;border:1px solid #ffd98a3d;border-radius:24px;padding:20px;box-shadow:0 24px 70px #0009}.hidden{display:none!important}.note{color:#e8caca;line-height:1.7}
+label{display:block;color:#ffd98a;font-weight:700;margin:14px 0 8px}input{width:100%;border:1px solid #ffffff33;background:#140611;color:#fff;border-radius:14px;padding:13px;font-size:18px;text-transform:none}#roomCode{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}
+button{border:0;border-radius:999px;padding:14px 22px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#e11d48,#991b1b);width:100%;margin-top:14px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}button:disabled{opacity:.45}
+.bigCode{text-align:center;font-size:52px;font-weight:900;letter-spacing:.25em;color:#ffd98a;margin:10px}.player{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #ffffff1c;font-size:18px}
+#myStatus{text-align:center;padding:26px 10px;border-radius:24px;background:#14532d55;border:1px solid #4ade8066;transition:.2s}#myStatus.bomb{background:#dc262666;border-color:#fca5a5;box-shadow:0 0 40px #ef444488}#myStatus.out{opacity:.5;filter:grayscale(1)}
+#myEmoji{font-size:96px;line-height:1.1}#myText{font-size:30px;font-weight:900}.hot{animation:shake .16s infinite;display:inline-block}@keyframes shake{25%{transform:translate(3px,-2px) rotate(3deg)}75%{transform:translate(-3px,2px) rotate(-3deg)}}
+#swipeZone{touch-action:none;user-select:none;text-align:center;padding:18px;border-radius:24px;border:1px dashed #ffd98a55;margin-top:14px;background:#00000035}.passBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{min-height:30px;text-align:center;color:#fde68a;font-weight:800;font-size:19px;margin:10px}.seats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}.seat{padding:8px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26}.seat.holder{background:#dc262655;border-color:#fca5a5}.seat.out{opacity:.35}
+</style></head><body><main class="wrap">
+<h1>傳炸彈</h1><div class="sub">每人一部手機版・圍圈坐，睇住自己部機</div>
+
+<section class="panel" id="home">
+<p class="note">一位玩家開房，其他人入房號加入。大家按加入順序圍圈坐好。每人部手機只顯示自己嘅狀態：<b>有炸彈</b>就向左或向右滑傳俾隔籬嗰位；<b>無炸彈</b>就留意畫面，唔知幾時會傳到你手。爆嗰陣揸住炸彈嘅人出局。</p>
+<label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
+<button id="createBtn">開新房間（做主持）</button>
+<label>或者輸入房號加入</label><input id="roomCode" maxlength="6" placeholder="ABC123">
+<button class="secondary" id="joinBtn">加入房間</button>
+<p class="note" id="homeMsg"></p>
+</section>
+
+<section class="panel hidden" id="lobby">
+<div class="note" style="text-align:center">房號（叫朋友輸入呢個碼加入）</div><div class="bigCode" id="codeText"></div>
+<button class="secondary" id="shareBtn">分享加入連結</button>
+<label>已加入玩家（按座位順序）</label><div id="lobbyPlayers"></div>
+<button id="startBtn">開始遊戲</button>
+<p class="note" id="lobbyMsg">至少 3 人先可以開始。主持人部手機要保持開住遊戲，唔好熄畫面。</p>
+</section>
+
+<section class="panel hidden" id="game">
+<div class="toast" id="toast"></div>
+<div id="myStatus"><div id="myEmoji">😌</div><div id="myText">無炸彈</div><div id="mySub" class="note"></div></div>
+<div id="swipeZone">← 向左滑傳俾左邊　｜　向右滑傳俾右邊 →</div>
+<div class="passBtns"><button id="passLeft">⬅ 傳去左邊</button><button id="passRight">傳去右邊 ➡</button></div>
+<div class="seats" id="seats"></div>
+<button class="secondary hidden" id="againBtn">再玩一局（主持）</button>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const myId=localStorage.getItem('bombId')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('bombId',v);return v})();
+$('myName').value=localStorage.getItem('bombName')||'';
+const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
+let client=null,code='',isHost=false,state=null,deadline=0,holdSince=0,shield=false,timerInt=null,lastHeat=-1,prevHolder=null;
+function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
+function beep(f=880,d=.06){try{const c=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)()),o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.08,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
+function topics(){return{state:`zhixin-bomb/${code}/state`,action:`zhixin-bomb/${code}/action`}}
+function publishState(){if(!isHost||!client)return;state.updated=Date.now();client.publish(topics().state,JSON.stringify(state),{qos:1,retain:true});render()}
+function connect(cb){
+ if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請檢查網絡後重新整理。';return}
+ $('homeMsg').textContent='連線中……';
+ client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:'zhixin-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:10000});
+ client.on('connect',()=>{client.subscribe(topics().state,{qos:1});if(isHost)client.subscribe(topics().action,{qos:1});cb&&cb()});
+ client.on('error',()=>{$('homeMsg').textContent='連線失敗，請檢查網絡再試。';$('lobbyMsg').textContent='連線失敗，請檢查網絡再試。'});
+ client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
+   if(t===topics().state){if(!isHost){state=m;render()} }
+   else if(t===topics().action&&isHost){hostAction(m)}});
+}
+function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
+$('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ state={phase:'lobby',hostId:myId,players:[{id:myId,name:n,out:false,score:0}],holderId:null,round:1,toast:'',heat:0,shield:false};
+ connect(()=>{publishState();show('lobby')})};
+$('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
+ connect(()=>{client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:1});$('homeMsg').textContent='已送出加入請求，等主持確認……';setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到房間回應，請確認房號正確、主持部機開住遊戲。'},6000)})};
+function hostAction(m){
+ if(m.type==='join'){if(state.players.some(p=>p.id===m.id)){publishState();return}
+   if(state.phase!=='lobby')return; if(state.players.length>=12)return;
+   let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
+   state.players.push({id:m.id,name,out:false,score:0});publishState();return}
+ if(m.type==='pass'&&state.phase==='playing'&&m.from===state.holderId)hostPass(m.dir);
+}
+function aliveIdx(){return state.players.map((p,i)=>i).filter(i=>!state.players[i].out)}
+function neighbour(dir){let i=state.players.findIndex(p=>p.id===state.holderId);do{i=(i+dir+state.players.length)%state.players.length}while(state.players[i].out);return state.players[i].id}
+function hostPass(dir){const held=(Date.now()-holdSince)/1000,cur=state.players.find(p=>p.id===state.holderId);
+ cur.score+=held<2?15:held<5?10:held<8?5:0;state.holderId=neighbour(dir);holdSince=Date.now();
+ const r=Math.random();
+ if(r<.08){deadline-=5000;state.toast='⚡ 突然加速！炸彈好似快爆咗！'}
+ else if(r<.16){deadline+=5000;state.toast='🧊 冷卻一下，爭取多啲時間！'}
+ else if(r<.22){shield=true;state.shield=true;state.toast='🛡️ 護盾出現！今回合爆咗都唔出局！'}
+ else if(r<.30){state.toast='🎤 挑戰：揸住炸彈嘅人講一個詞，先可以再傳！'}
+ else state.toast='炸彈傳咗出去！';
+ publishState()}
+function startRound(){const a=aliveIdx();if(a.length<=1)return finishGame();
+ state.phase='playing';state.holderId=state.players[a[Math.floor(Math.random()*a.length)]].id;
+ deadline=Date.now()+(25+Math.random()*35)*1000;holdSince=Date.now();shield=false;state.shield=false;state.heat=0;lastHeat=-1;
+ state.toast=`第 ${state.round} 回合，炸彈已點著……`;publishState();
+ clearInterval(timerInt);timerInt=setInterval(()=>{const left=deadline-Date.now();
+   if(left<=0){clearInterval(timerInt);explode();return}
+   const heat=left<5000?3:left<12000?2:left<22000?1:0;
+   if(heat!==lastHeat){lastHeat=heat;state.heat=heat;publishState()}},400)}
+function explode(){state.phase='exploded';const holder=state.players.find(p=>p.id===state.holderId);
+ if(shield){state.toast=`🛡️ ${holder.name} 用護盾擋住咗，冇出局！`;publishState();setTimeout(()=>{state.round++;startRound()},2200);return}
+ holder.out=true;aliveIdx().forEach(i=>state.players[i].score+=30);
+ state.toast=`💥 爆啦！${holder.name} 出局！`;publishState();
+ setTimeout(()=>{if(aliveIdx().length<=1)finishGame();else{state.round++;startRound()}},2400)}
+function finishGame(){clearInterval(timerInt);state.phase='finished';const w=state.players[aliveIdx()[0]];
+ if(w)w.score+=100;state.toast=w?`🏆 ${w.name} 係最後生存者！`:'遊戲結束';publishState()}
+$('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<3)return alert('至少要 3 位玩家');
+ state.players.forEach(p=>{p.out=false;p.score=0});state.round=1;startRound()};
+$('againBtn').onclick=()=>$('startBtn').click();
+$('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
+ try{if(navigator.share)await navigator.share({title:'傳炸彈',text:'入嚟一齊玩傳炸彈，房號 '+code,url});else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
+function sendPass(dir){if(!state||state.phase!=='playing'||state.holderId!==myId)return;
+ if(isHost)hostPass(dir);else client.publish(topics().action,JSON.stringify({type:'pass',from:myId,dir}),{qos:1})}
+$('passLeft').onclick=()=>sendPass(-1);$('passRight').onclick=()=>sendPass(1);
+let sx=null;$('swipeZone').addEventListener('pointerdown',e=>sx=e.clientX);
+$('swipeZone').addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>45)sendPass(dx>0?1:-1)});
+function render(){if(!state)return;$('codeText').textContent=code;
+ $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span><span>${p.score} 分</span></div>`).join('');
+ $('startBtn').classList.toggle('hidden',!isHost);
+ if(state.phase==='lobby'){show('lobby');return}
+ show('game');$('toast').textContent=state.toast||'';
+ const me=state.players.find(p=>p.id===myId),mine=state.holderId===myId;
+ if(mine&&prevHolder!==myId){beep(1100,.12);if(navigator.vibrate)navigator.vibrate([80,40,80])}
+ prevHolder=state.holderId;
+ const box=$('myStatus');box.className=mine?'bomb':(me&&me.out?'out':'');box.id='myStatus';
+ if(state.phase==='exploded'){$('myEmoji').textContent='💥';$('myText').textContent=mine?'爆咗！':'炸彈爆咗！';$('mySub').textContent=''}
+ else if(state.phase==='finished'){$('myEmoji').textContent=me&&!me.out?'🏆':'💀';$('myText').textContent=state.toast;$('mySub').textContent=''}
+ else if(me&&me.out){$('myEmoji').textContent='💀';$('myText').textContent='你已出局';$('mySub').textContent='繼續睇住其他人玩啦'}
+ else if(mine){$('myEmoji').innerHTML='<span class="'+(state.heat>=2?'hot':'')+'">💣</span>';$('myText').textContent='你有炸彈！快傳！';
+   const i=state.players.findIndex(p=>p.id===myId);let l=i,r=i;do{l=(l-1+state.players.length)%state.players.length}while(state.players[l].out);do{r=(r+1)%state.players.length}while(state.players[r].out);
+   $('mySub').textContent=`左邊：${state.players[l].name}　｜　右邊：${state.players[r].name}`+(state.shield?'　🛡️ 有護盾':'')}
+ else{$('myEmoji').textContent='😌';$('myText').textContent='無炸彈';$('mySub').textContent='留意畫面，隨時傳到你手'+(state.heat>=3?'・炸彈就快爆啦！':'')}
+ $('passLeft').disabled=$('passRight').disabled=!mine||state.phase!=='playing';
+ $('seats').innerHTML=state.players.map(p=>`<span class="seat ${p.id===state.holderId?'holder':''} ${p.out?'out':''}">${p.id===state.holderId?'💣 ':''}${p.name}・${p.score}分</span>`).join('');
+ $('againBtn').classList.toggle('hidden',!(isHost&&state.phase==='finished'));
+ if(state.phase==='playing'&&state.heat>=2)beep(state.heat>=3?1250:900,.05);
+}
+</script></body></html>
