@@ -48,7 +48,10 @@ function addPlayer(n=''){if($('players').children.length>=12)return alert('最�
 r.querySelector('button').onclick=()=>{if($('players').children.length<=3)return alert('至少要 3 位玩家');r.remove();resetSeat()};
 r.querySelector('input').oninput=resetSeat;
 const h=r.querySelector('.dragHandle');h.addEventListener('pointerdown',e=>{e.preventDefault();h.setPointerCapture(e.pointerId);r.classList.add('dragging');
- const move=ev=>{const rows=[...$('players').children];for(const row of rows){if(row===r)continue;const b=row.getBoundingClientRect();if(ev.clientY<b.top+b.height/2&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING){$('players').insertBefore(r,row);break}if(ev.clientY>b.top+b.height/2&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_PRECEDING){$('players').insertBefore(row,r);break}}};
+ const move=ev=>{const rows=[...$('players').children],ri=rows.indexOf(r);
+  for(const row of rows){if(row===r)continue;const b=row.getBoundingClientRect(),oi=rows.indexOf(row);
+   if(ri<oi&&ev.clientY>b.top+b.height/2){$('players').insertBefore(r,row.nextSibling);break}
+   if(ri>oi&&ev.clientY<b.top+b.height/2){$('players').insertBefore(row,r);break}}};
  const up=()=>{r.classList.remove('dragging');h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',up);resetSeat()};
  h.addEventListener('pointermove',move);h.addEventListener('pointerup',up)});
 $('players').appendChild(r);resetSeat()}
