@@ -22,10 +22,10 @@ button{border:0;border-radius:999px;padding:13px 20px;font-size:17px;font-weight
 .sicGrid .cell{min-height:74px}.sicGrid .emo{font-size:26px}.bigSmall{grid-template-columns:1fr 1fr}.bigSmall .cell{min-height:92px}.bigSmall b{font-size:44px}
 @media(max-width:400px),(max-height:620px){body{padding:7px}h1{font-size:26px}.panel{padding:13px}.die{width:62px;height:62px;font-size:29px}.cell{min-height:84px;padding:8px 2px}.cell .emo{font-size:32px}.chip{width:52px;height:52px;font-size:13px}button{padding:10px 14px;font-size:15px}.titleCell{font-size:19px}}
 </style></head><body><main class="wrap">
-<h1>魚蝦蟹・骰寶</h1><div class="sub">每人一部手機・限時一小時・自由參與・莊家可輪轉</div>
+<h1>魚蝦蟹・骰寶</h1><div class="sub">每人一部手機・時間自訂・自由參與・莊家可輪轉</div>
 
 <section class="panel" id="home">
-<p class="note">每人開局 <b>10,000 籌碼</b>。主持揀玩魚蝦蟹定骰寶，或者一枱輪流玩。每局自由落注，唔落都得。一小時後以籌碼排名抽大獎。莊家可以輪俾下一位玩家，有需要嘅玩家亦可以自己開新枱做莊。</p>
+<p class="note">每人開局 <b>10,000 籌碼</b>。主持揀玩魚蝦蟹定骰寶，或者一枱輪流玩。每局自由落注，唔落都得。夠鐘後以籌碼排名抽大獎。莊家可以輪俾下一位玩家，有需要嘅玩家亦可以自己開新枱做莊，之前輸贏嘅籌碼會保留帶去新枱，唔會重置。</p>
 <label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
 <label>開枱玩咩</label><select id="modeSel"><option value="fish">🐟 魚蝦蟹</option><option value="sicbo">🎲 骰寶（大小／點數）</option></select>
 <button id="createBtn">開新枱做莊</button>
@@ -39,8 +39,12 @@ button{border:0;border-radius:999px;padding:13px 20px;font-size:17px;font-weight
 <div class="note" style="text-align:center" id="lobbyMode"></div>
 <div class="note" style="text-align:center">房號（叫朋友輸入呢個碼加入）</div><div class="bigCode" id="codeText"></div>
 <button class="secondary" id="shareBtn">分享加入連結</button>
-<label>已加入玩家（每人 10,000 籌碼）</label><div id="lobbyPlayers"></div>
-<button id="startBtn">開始一小時遊戲</button>
+<label>已加入玩家（新玩家 10,000 籌碼；由舊枱過嚟嘅保留之前輸贏）</label><div id="lobbyPlayers"></div>
+<label>遊戲時間（莊家揀）</label><select id="durationSel">
+<option value="15">15 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option>
+<option value="60" selected>1 小時</option><option value="90">1.5 小時</option><option value="120">2 小時</option>
+<option value="0">不限時（莊家手動結束）</option></select>
+<button id="startBtn">開始遊戲</button>
 <p class="note">至少 2 人。莊家部手機要保持開住遊戲，唔好熄畫面。</p>
 </section>
 
@@ -83,7 +87,7 @@ function connect(cb){
  let first=true;
  client.on('connect',()=>{client.subscribe(topics().state,{qos:0});client.subscribe(topics().action,{qos:0});
   if(first){first=false;cb&&cb()}else if(isHost)publishState();
-  else client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim()}),{qos:0})});
+  else client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim(),balance:carriedBalance()}),{qos:0})});
  client.on('error',()=>{$('homeMsg').textContent='連線失敗，請檢查網絡再試。'});
  client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
   if(t===topics().state){
@@ -92,17 +96,20 @@ function connect(cb){
   else if(t===topics().action&&isHost)hostAction(m)});
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
-function newPlayer(id,name){return{id,name,balance:10000}}
+function carriedBalance(){const b=parseInt(localStorage.getItem('fpcBalance')||'',10);return Number.isFinite(b)&&b>=0?b:10000}
+function newPlayer(id,name,balance){return{id,name,balance:balance==null?10000:balance}}
 function createTable(mode){const n=myName();if(!n)return;isHost=true;
  code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={mode:mode||$('modeSel').value,phase:'lobby',hostId:myId,players:[newPlayer(myId,n)],bets:{},dice:[],round:1,sessionEndsAt:null,toast:'',lastWin:{}};
+ const carry=(state&&state.players.find(p=>p.id===myId))?state.players.find(p=>p.id===myId).balance:carriedBalance();
+ const carryEnds=(state&&state.sessionEndsAt&&state.phase!=='finished')?state.sessionEndsAt:null;
+ state={mode:mode||$('modeSel').value,phase:'lobby',hostId:myId,players:[newPlayer(myId,n,carry)],bets:{},dice:[],round:1,sessionEndsAt:carryEnds,toast:'',lastWin:{}};
  keepAwake();connect(()=>{saveSession();publishState();show('lobby');
   setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})}
 $('createBtn').onclick=()=>createTable();
-$('newTableBtn').onclick=()=>{if(confirm('離開呢枱，自己開新枱做莊？新枱要重新叫朋友入房號。'))createTable(state?state.mode:'fish')};
+$('newTableBtn').onclick=()=>{if(confirm('離開呢枱，自己開新枱做莊？你而家嘅籌碼（之前輸贏）會保留帶去新枱，剩餘時間亦會延續。'))createTable(state?state.mode:'fish')};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
  keepAwake();connect(()=>{saveSession();
-  const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};
+  const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n,balance:carriedBalance()}),{qos:0})};
   sendJoin();const t=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId))clearInterval(t);else sendJoin()},2000);
   $('homeMsg').textContent='已連線，尋找枱中……';
   setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到回應，請確認房號正確、莊家部機開住遊戲。'},6000)})};
@@ -113,7 +120,8 @@ function hostAction(m){
  if(m.type==='join'){if(state.players.some(p=>p.id===m.id)){publishState();return}
   if(state.phase!=='lobby'||state.players.length>=20)return;
   let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
-  state.players.push(newPlayer(m.id,name));publishState();return}
+  const bal=Number.isFinite(m.balance)&&m.balance>=0&&m.balance<=1000000?Math.floor(m.balance):10000;
+  state.players.push(newPlayer(m.id,name,bal));publishState();return}
  const p=state.players.find(x=>x.id===m.from);if(!p)return;
  if(m.type==='bet'&&state.phase==='betting'&&validBetKey(m.key)&&[100,200,500,1000].includes(m.amount)){
   if(p.balance<m.amount)return;p.balance-=m.amount;
@@ -122,7 +130,8 @@ function hostAction(m){
   p.balance+=Object.values(b).reduce((a,x)=>a+x,0);delete state.bets[m.from];publishState()}
 }
 $('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<2)return alert('至少要 2 位玩家');
- state.sessionEndsAt=Date.now()+60*60*1000;state.round=1;openBetting()};
+ const mins=parseInt($('durationSel').value,10);state.durationMin=mins;
+ state.sessionEndsAt=mins>0?Date.now()+mins*60*1000:null;state.round=1;openBetting()};
 function openBetting(){state.phase='betting';state.bets={};state.dice=[];state.lastWin={};
  state.toast=`第 ${state.round} 局開始落注！自由參與，唔落都得。`;publishState()}
 function payout(key,amt,dice){
@@ -162,7 +171,7 @@ $('rotateBtn').onclick=()=>{if(!isHost||state.phase==='betting'||state.phase==='
  state.hostId=next.id;state.toast='🔄 輪莊：而家由 '+next.name+' 做莊！';
  publishState();isHost=false;saveSession();render()};
 $('endBtn').onclick=()=>{if(isHost&&confirm('確定提前結束並公佈排名？'))finishSession()};
-function finishSession(){state.phase='finished';state.toast='🏆 一小時結束！最終排名如下，準備抽大獎！';publishState()}
+function finishSession(){state.phase='finished';state.toast='🏆 時間到！最終排名如下，準備抽大獎！';publishState()}
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
  try{if(navigator.share)await navigator.share({title:'魚蝦蟹／骰寶',text:'入嚟一齊玩，房號 '+code,url});
  else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
@@ -221,14 +230,17 @@ function render(){if(!state)return;$('codeText').textContent=code;
  $('lobbyMode').textContent=state.mode==='fish'?'🐟 魚蝦蟹枱':'🎲 骰寶枱';
  $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（莊家）':''}${p.id===myId?'・你':''}</span><span>${p.balance.toLocaleString()}</span></div>`).join('');
  $('startBtn').classList.toggle('hidden',!isHost);
+ $('durationSel').disabled=!isHost;
  if(state.phase==='lobby'){show('lobby');return}
  show('game');
  const me=state.players.find(p=>p.id===myId),banker=state.players.find(p=>p.id===state.hostId);
+ if(me&&state.phase!=='lobby')localStorage.setItem('fpcBalance',String(me.balance));
  $('roundText').textContent=(state.mode==='fish'?'🐟 ':'🎲 ')+'第 '+state.round+' 局';
  $('bankerText').textContent='莊家：'+(banker?banker.name:'-');
  $('balanceText').textContent='籌碼 '+(me?me.balance.toLocaleString():'-');
  if(state.sessionEndsAt)$('sessionText').textContent='剩餘 '+fmtLeft(state.sessionEndsAt-(Date.now()+clockOffset));
  $('toast').textContent=state.toast||'';
+ if(!state.sessionEndsAt)$('sessionText').textContent='不限時';
  clearInterval(rollAnim);
  const dieHtml=v=>{const s=SYMBOLS.find(x=>x.v===v);
   return`<div class="die">${state.mode==='fish'?s.emo:'⚀⚁⚂⚃⚄⚅'[v-1]}<small>${state.mode==='fish'?s.name:v+' 點'}</small></div>`};
@@ -253,7 +265,7 @@ try{const sess=JSON.parse(localStorage.getItem('fpcSession')||'null');
   $('resumeBtn').onclick=()=>{code=sess.code;isHost=!!sess.isHost;if(sess.name)$('myName').value=sess.name;keepAwake();
    if(isHost&&sess.state){state=sess.state;connect(()=>{publishState();render()})}
    else connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))
-     client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim()}),{qos:0})};
+     client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim(),balance:carriedBalance()}),{qos:0})};
     sendJoin();const t=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId))clearInterval(t);else sendJoin()},2000);
     $('homeMsg').textContent='重新加入中……'})}}}catch(e){}
 </script></body></html>
