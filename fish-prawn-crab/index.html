@@ -1,64 +1,75 @@
 <!doctype html>
 <html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>知心派對・魚蝦蟹</title>
+<title>知心派對・魚蝦蟹／骰寶</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#14532d,#071a10 58%,#030d07);color:#fff7e8;padding:16px}
-.wrap{width:min(640px,100%);margin:auto}h1{text-align:center;margin:6px 0 2px;font-size:clamp(32px,9vw,48px);color:#ffd98a;letter-spacing:.1em}.sub{text-align:center;color:#bbf7d0;margin-bottom:14px}
-.panel{background:#ffffff12;border:1px solid #ffd98a3d;border-radius:24px;padding:18px;box-shadow:0 24px 70px #0009}.hidden{display:none!important}.note{color:#d6e8d8;line-height:1.65}
-label{display:block;color:#ffd98a;font-weight:700;margin:13px 0 7px}input{width:100%;border:1px solid #ffffff33;background:#0a1f12;color:#fff;border-radius:14px;padding:13px;font-size:18px}#roomCode{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}
-button{border:0;border-radius:999px;padding:13px 20px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(135deg,#16a34a,#166534);width:100%;margin-top:12px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}button:disabled{opacity:.45}
-.bigCode{text-align:center;font-size:50px;font-weight:900;letter-spacing:.25em;color:#ffd98a;margin:8px}
-.player{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #ffffff1c;font-size:17px}
-.topBar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:800}.topBar span{background:#00000040;padding:8px 12px;border-radius:999px}
-#dice{display:flex;justify-content:center;gap:12px;margin:14px 0}.die{width:84px;height:84px;border-radius:20px;background:linear-gradient(145deg,#fff7e8,#fde68a);color:#7c2d12;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:40px;box-shadow:0 14px 30px #000a}.die small{font-size:16px;font-weight:900}.die.rolling{animation:roll .18s infinite}@keyframes roll{25%{transform:rotate(8deg) translateY(-5px)}75%{transform:rotate(-8deg) translateY(3px)}}
-.toast{min-height:28px;text-align:center;color:#fde68a;font-weight:800;font-size:18px}
-.chips{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}.chip{width:64px;height:64px;border-radius:50%;border:4px dashed #ffffffaa;font-weight:900;font-size:16px;color:#fff;cursor:pointer}.chip.sel{outline:4px solid #ffd98a;transform:scale(1.12)}
-.board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.cell{border-radius:18px;padding:14px 6px;text-align:center;background:#ffffff12;border:2px solid #ffffff26;cursor:pointer;min-height:112px}.cell .emo{font-size:44px}.cell b{display:block;font-size:20px}.cell small{color:#d6e8d8}.cell .myBet{color:#ffd98a;font-weight:900}.cell.win{border-color:#4ade80;background:#16a34a44;box-shadow:0 0 24px #4ade8066}
-@media(max-width:400px),(max-height:620px){body{padding:8px}h1{font-size:27px}.panel{padding:12px;border-radius:16px}.die{width:64px;height:64px;font-size:30px}.cell{min-height:92px;padding:9px 4px}.cell .emo{font-size:34px}.chip{width:54px;height:54px;font-size:14px}button{padding:10px 14px;font-size:15px}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:#2b0f0f;color:#2b2118;padding:12px}
+.wrap{width:min(680px,100%);margin:auto}h1{text-align:center;margin:4px 0 2px;font-size:clamp(30px,8vw,44px);color:#ffd98a;letter-spacing:.08em}.sub{text-align:center;color:#f3c6c6;margin-bottom:12px}
+.panel{background:#fff8e7;border:6px solid #b91c1c;outline:3px dotted #fca5a5;outline-offset:-12px;border-radius:10px;padding:20px;box-shadow:0 24px 70px #0009}.hidden{display:none!important}.note{color:#5b4a3a;line-height:1.65}
+label{display:block;color:#991b1b;font-weight:800;margin:13px 0 7px}input,select{width:100%;border:2px solid #b91c1c66;background:#fffdf5;color:#2b2118;border-radius:10px;padding:12px;font-size:17px}#roomCode{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}
+button{border:0;border-radius:999px;padding:13px 20px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(135deg,#dc2626,#991b1b);width:100%;margin-top:12px;cursor:pointer}button.secondary{background:#fff;border:2px solid #b91c1c;color:#991b1b}button:disabled{opacity:.45}
+.bigCode{text-align:center;font-size:50px;font-weight:900;letter-spacing:.25em;color:#b91c1c;margin:8px}
+.player{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #b91c1c33;font-size:17px}
+.topBar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:800}.topBar span{background:#991b1b;color:#fff;padding:7px 12px;border-radius:999px}
+#dice{display:flex;justify-content:center;gap:12px;margin:12px 0}.die{width:80px;height:80px;border-radius:16px;background:linear-gradient(145deg,#ffffff,#fef3c7);border:2px solid #b91c1c55;color:#7c2d12;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:38px;box-shadow:0 10px 24px #0005}.die small{font-size:15px;font-weight:900}.die.rolling{animation:roll .18s infinite}@keyframes roll{25%{transform:rotate(8deg) translateY(-5px)}75%{transform:rotate(-8deg) translateY(3px)}}
+.toast{min-height:28px;text-align:center;color:#991b1b;font-weight:900;font-size:18px}
+.chips{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}.chip{width:62px;height:62px;border-radius:50%;border:4px dashed #ffffffaa;font-weight:900;font-size:15px;color:#fff;cursor:pointer;margin:0}.chip.sel{outline:4px solid #b91c1c;transform:scale(1.12)}
+.board{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #991b1b;background:#fffdf5}
+.cell{border:1px solid #991b1b88;padding:12px 4px;text-align:center;cursor:pointer;min-height:104px;display:flex;flex-direction:column;justify-content:center}.cell .emo{font-size:42px;line-height:1.1}.cell b{display:block;font-size:19px}.cell small{color:#6b5544;font-size:12px}.cell .myBet{color:#b91c1c;font-weight:900}.cell.win{background:#fef08a;box-shadow:inset 0 0 0 3px #16a34a}
+.titleCell{color:#dc2626;font-weight:900;font-size:26px;letter-spacing:.15em;cursor:default}
+.sectionTitle{font-weight:900;color:#991b1b;margin:14px 0 6px}
+.sicGrid{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #991b1b;background:#fffdf5}
+.sicGrid .cell{min-height:74px}.sicGrid .emo{font-size:26px}.bigSmall{grid-template-columns:1fr 1fr}.bigSmall .cell{min-height:92px}.bigSmall b{font-size:44px}
+@media(max-width:400px),(max-height:620px){body{padding:7px}h1{font-size:26px}.panel{padding:13px}.die{width:62px;height:62px;font-size:29px}.cell{min-height:84px;padding:8px 2px}.cell .emo{font-size:32px}.chip{width:52px;height:52px;font-size:13px}button{padding:10px 14px;font-size:15px}.titleCell{font-size:19px}}
 </style></head><body><main class="wrap">
-<h1>魚蝦蟹</h1><div class="sub">每人一部手機・限時一小時・自由參與</div>
+<h1>魚蝦蟹・骰寶</h1><div class="sub">每人一部手機・限時一小時・自由參與・莊家可輪轉</div>
 
 <section class="panel" id="home">
-<p class="note">每人開局有 <b>10,000 籌碼</b>（5×1000、6×500、5×200、10×100）。每局自由落注，唔落都得。揀籌碼面額，再撳魚／蝦／蟹／金錢／葫蘆／雞落注；三粒骰開中幾多粒就賠幾多倍（中 1 粒賠 1 倍，中 2 粒賠 2 倍，中 3 粒賠 3 倍，連本金退回）。一小時後以籌碼排名抽大獎。</p>
+<p class="note">每人開局 <b>10,000 籌碼</b>。主持揀玩魚蝦蟹定骰寶，或者一枱輪流玩。每局自由落注，唔落都得。一小時後以籌碼排名抽大獎。莊家可以輪俾下一位玩家，有需要嘅玩家亦可以自己開新枱做莊。</p>
 <label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
-<button id="createBtn">開新房間（做主持／莊家）</button>
+<label>開枱玩咩</label><select id="modeSel"><option value="fish">🐟 魚蝦蟹</option><option value="sicbo">🎲 骰寶（大小／點數）</option></select>
+<button id="createBtn">開新枱做莊</button>
 <label>或者輸入房號加入</label><input id="roomCode" maxlength="6" placeholder="ABC123">
-<button class="secondary" id="joinBtn">加入房間</button>
-<button class="secondary hidden" id="resumeBtn">回到上一局房間</button>
+<button class="secondary" id="joinBtn">加入枱</button>
+<button class="secondary hidden" id="resumeBtn">回到上一枱</button>
 <p class="note" id="homeMsg"></p>
 </section>
 
 <section class="panel hidden" id="lobby">
+<div class="note" style="text-align:center" id="lobbyMode"></div>
 <div class="note" style="text-align:center">房號（叫朋友輸入呢個碼加入）</div><div class="bigCode" id="codeText"></div>
 <button class="secondary" id="shareBtn">分享加入連結</button>
 <label>已加入玩家（每人 10,000 籌碼）</label><div id="lobbyPlayers"></div>
 <button id="startBtn">開始一小時遊戲</button>
-<p class="note" id="lobbyMsg">至少 2 人。主持部手機要保持開住遊戲，唔好熄畫面。</p>
+<p class="note">至少 2 人。莊家部手機要保持開住遊戲，唔好熄畫面。</p>
 </section>
 
 <section class="panel hidden" id="game">
-<div class="topBar"><span id="roundText">第 1 局</span><span id="sessionText">剩餘 60:00</span><span id="balanceText">籌碼 10,000</span></div>
+<div class="topBar"><span id="roundText">第 1 局</span><span id="bankerText"></span><span id="sessionText">剩餘 60:00</span><span id="balanceText">籌碼 10,000</span></div>
 <div id="dice"></div><div class="toast" id="toast"></div>
 <div class="chips" id="chips"></div>
-<div class="board" id="board"></div>
+<div id="boardWrap"></div>
 <button class="secondary" id="clearBtn">清除我今局所有落注</button>
 <div id="hostControls" class="hidden">
 <button id="rollBtn">🎲 停止落注，開骰！</button>
 <button id="nextBtn" class="hidden">下一局開始落注</button>
+<button class="secondary" id="switchModeBtn">轉玩另一種（魚蝦蟹／骰寶）</button>
+<button class="secondary" id="rotateBtn">🔄 輪莊俾下一位玩家</button>
 <button class="secondary" id="endBtn">提前結束，公佈排名</button>
 </div>
+<button class="secondary" id="newTableBtn">自己開新枱做莊</button>
 <label>排行榜</label><div id="ranking"></div>
 <button class="secondary hidden" id="copyBtn">複製最終排名</button>
 </section>
 </main><script>
-const SYMBOLS=[{id:'fish',emo:'🐟',name:'魚'},{id:'prawn',emo:'🦐',name:'蝦'},{id:'crab',emo:'🦀',name:'蟹'},{id:'coin',emo:'🪙',name:'金錢'},{id:'gourd',emo:'🎃',name:'葫蘆'},{id:'chicken',emo:'🐓',name:'雞'}];
+const SYMBOLS=[{v:1,id:'coin',emo:'🪙',name:'金錢',color:'#0284c7'},{v:2,id:'gourd',emo:'🎃',name:'葫蘆',color:'#0284c7'},{v:3,id:'chicken',emo:'🐓',name:'雞',color:'#dc2626'},{v:4,id:'fish',emo:'🐟',name:'魚',color:'#dc2626'},{v:5,id:'crab',emo:'🦀',name:'蟹',color:'#059669'},{v:6,id:'prawn',emo:'🦐',name:'蝦',color:'#059669'}];
+const TOTAL_ODDS={4:50,5:18,6:14,7:12,8:8,9:6,10:6,11:6,12:6,13:8,14:12,15:14,16:18,17:50};
 const CHIP_COLORS={100:'#2563eb',200:'#16a34a',500:'#dc2626',1000:'#7c3aed'};
 const $=id=>document.getElementById(id);
 const myId=localStorage.getItem('fpcId')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('fpcId',v);return v})();
 $('myName').value=localStorage.getItem('bombName')||'';
 const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
-let client=null,code='',isHost=false,state=null,selChip=100,clockOffset=0,rollAnim=null;
+let client=null,code='',isHost=false,state=null,selChip=100,clockOffset=0,rollAnim=null,showMore=false;
 let wakeLock=null;async function keepAwake(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));scrollTo({top:0,behavior:'smooth'})}
@@ -67,7 +78,7 @@ function saveSession(){try{localStorage.setItem('fpcSession',JSON.stringify({cod
 function publishState(){if(!isHost||!client)return;state.sentAt=Date.now();saveSession();client.publish(topics().state,JSON.stringify(state),{qos:0,retain:true});render()}
 function connect(cb){
  if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請檢查網絡後重新整理。';return}
- $('homeMsg').textContent='連線中……';
+ if(client)try{client.end(true)}catch(e){}
  client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'zhixin-fpc-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
  let first=true;
  client.on('connect',()=>{client.subscribe(topics().state,{qos:0});client.subscribe(topics().action,{qos:0});
@@ -75,30 +86,38 @@ function connect(cb){
   else client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim()}),{qos:0})});
  client.on('error',()=>{$('homeMsg').textContent='連線失敗，請檢查網絡再試。'});
  client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
-  if(t===topics().state){if(!isHost){state=m;clockOffset=(m.sentAt||Date.now())-Date.now();render()}}
+  if(t===topics().state){
+   if(m.hostId===myId&&!isHost){isHost=true;state=m;clockOffset=0;publishState();alert('輪到你做莊啦！等大家落好注，你禁開骰。');return}
+   if(!isHost){state=m;clockOffset=(m.sentAt||Date.now())-Date.now();render()}}
   else if(t===topics().action&&isHost)hostAction(m)});
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
 function newPlayer(id,name){return{id,name,balance:10000}}
-$('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={phase:'lobby',hostId:myId,players:[newPlayer(myId,n)],bets:{},dice:[],round:1,sessionEndsAt:null,toast:'',lastWin:{}};
+function createTable(mode){const n=myName();if(!n)return;isHost=true;
+ code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ state={mode:mode||$('modeSel').value,phase:'lobby',hostId:myId,players:[newPlayer(myId,n)],bets:{},dice:[],round:1,sessionEndsAt:null,toast:'',lastWin:{}};
  keepAwake();connect(()=>{saveSession();publishState();show('lobby');
-  setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})};
+  setInterval(()=>{if(isHost&&state&&state.phase==='lobby')publishState()},5000)})}
+$('createBtn').onclick=()=>createTable();
+$('newTableBtn').onclick=()=>{if(confirm('離開呢枱，自己開新枱做莊？新枱要重新叫朋友入房號。'))createTable(state?state.mode:'fish')};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();if(code.length<4)return alert('請輸入房號');isHost=false;
  keepAwake();connect(()=>{saveSession();
   const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};
   sendJoin();const t=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId))clearInterval(t);else sendJoin()},2000);
-  $('homeMsg').textContent='已連線，尋找房間中……';
-  setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到房間回應，請確認房號正確、主持部機開住遊戲。'},6000)})};
+  $('homeMsg').textContent='已連線，尋找枱中……';
+  setTimeout(()=>{if(!state)$('homeMsg').textContent='未收到回應，請確認房號正確、莊家部機開住遊戲。'},6000)})};
+function validBetKey(k){return SYMBOLS.some(s=>s.id===k)||['big','small','anyTriple'].includes(k)
+ ||/^(single|pair|triple)[1-6]$/.test(k)||/^total(4|5|6|7|8|9|10|11|12|13|14|15|16|17)$/.test(k)
+ ||/^combo[1-6]-[1-6]$/.test(k)}
 function hostAction(m){
  if(m.type==='join'){if(state.players.some(p=>p.id===m.id)){publishState();return}
   if(state.phase!=='lobby'||state.players.length>=20)return;
   let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
   state.players.push(newPlayer(m.id,name));publishState();return}
  const p=state.players.find(x=>x.id===m.from);if(!p)return;
- if(m.type==='bet'&&state.phase==='betting'&&SYMBOLS.some(s=>s.id===m.symbol)&&[100,200,500,1000].includes(m.amount)){
+ if(m.type==='bet'&&state.phase==='betting'&&validBetKey(m.key)&&[100,200,500,1000].includes(m.amount)){
   if(p.balance<m.amount)return;p.balance-=m.amount;
-  state.bets[m.from]=state.bets[m.from]||{};state.bets[m.from][m.symbol]=(state.bets[m.from][m.symbol]||0)+m.amount;publishState()}
+  state.bets[m.from]=state.bets[m.from]||{};state.bets[m.from][m.key]=(state.bets[m.from][m.key]||0)+m.amount;publishState()}
  if(m.type==='clear'&&state.phase==='betting'){const b=state.bets[m.from]||{};
   p.balance+=Object.values(b).reduce((a,x)=>a+x,0);delete state.bets[m.from];publishState()}
 }
@@ -106,37 +125,57 @@ $('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<2)return al
  state.sessionEndsAt=Date.now()+60*60*1000;state.round=1;openBetting()};
 function openBetting(){state.phase='betting';state.bets={};state.dice=[];state.lastWin={};
  state.toast=`第 ${state.round} 局開始落注！自由參與，唔落都得。`;publishState()}
+function payout(key,amt,dice){
+ const total=dice.reduce((a,x)=>a+x,0),triple=dice[0]===dice[1]&&dice[1]===dice[2];
+ const sym=SYMBOLS.find(s=>s.id===key);
+ if(sym){const hits=dice.filter(d=>d===sym.v).length;return hits?amt*(hits+1):0}
+ if(key==='big')return total>=11&&total<=17&&!triple?amt*2:0;
+ if(key==='small')return total>=4&&total<=10&&!triple?amt*2:0;
+ if(key.startsWith('single')){const hits=dice.filter(d=>d===+key.slice(6)).length;return hits?amt*(hits+1):0}
+ if(key.startsWith('total'))return total===+key.slice(5)?amt*(TOTAL_ODDS[total]+1):0;
+ if(key.startsWith('pair')){const v=+key.slice(4);return dice.filter(d=>d===v).length>=2?amt*9:0}
+ if(key.startsWith('triple'))return triple&&dice[0]===+key.slice(6)?amt*151:0;
+ if(key==='anyTriple')return triple?amt*25:0;
+ if(key.startsWith('combo')){const[a,b]=key.slice(5).split('-').map(Number);
+  return dice.includes(a)&&dice.includes(b)?amt*6:0}
+ return 0}
 $('rollBtn').onclick=()=>{if(!isHost||state.phase!=='betting')return;
  state.phase='rolling';state.toast='🎲 開骰中……';publishState();
- const dice=[0,0,0].map(()=>SYMBOLS[Math.floor(Math.random()*6)].id);
+ const dice=[0,0,0].map(()=>1+Math.floor(Math.random()*6));
  setTimeout(()=>{state.dice=dice;state.phase='result';state.lastWin={};
   state.players.forEach(p=>{const b=state.bets[p.id]||{};let credit=0;
-   Object.entries(b).forEach(([sym,amt])=>{const hits=dice.filter(d=>d===sym).length;
-    if(hits>0)credit+=amt*(hits+1)});
+   Object.entries(b).forEach(([k,amt])=>credit+=payout(k,amt,dice));
    const staked=Object.values(b).reduce((a,x)=>a+x,0);
    state.lastWin[p.id]=credit-staked;p.balance+=credit});
-  const names=dice.map(d=>SYMBOLS.find(s=>s.id===d).name).join('、');
-  state.toast=`開出：${names}！`;publishState();
-  if(navigator.vibrate)navigator.vibrate([120,60,180]);
+  state.toast=state.mode==='fish'
+   ?'開出：'+dice.map(d=>SYMBOLS.find(s=>s.v===d).name).join('、')+'！'
+   :`開出：${dice.join(' + ')} = ${dice.reduce((a,x)=>a+x,0)} 點！`;
+  publishState();if(navigator.vibrate)navigator.vibrate([120,60,180]);
   if(Date.now()>=state.sessionEndsAt)setTimeout(finishSession,2500)},1600)};
 $('nextBtn').onclick=()=>{if(!isHost)return;
- if(Date.now()>=state.sessionEndsAt)return finishSession();
- state.round++;openBetting()};
+ if(Date.now()>=state.sessionEndsAt)return finishSession();state.round++;openBetting()};
+$('switchModeBtn').onclick=()=>{if(!isHost||state.phase==='betting'||state.phase==='rolling')return alert('要等呢局完先可以轉');
+ state.mode=state.mode==='fish'?'sicbo':'fish';state.toast='轉玩'+(state.mode==='fish'?'魚蝦蟹':'骰寶')+'！';publishState()};
+$('rotateBtn').onclick=()=>{if(!isHost||state.phase==='betting'||state.phase==='rolling')return alert('要等呢局完先可以輪莊');
+ const i=state.players.findIndex(p=>p.id===myId),next=state.players[(i+1)%state.players.length];
+ if(!confirm('輪莊俾 '+next.name+'？之後由佢部機開骰。'))return;
+ state.hostId=next.id;state.toast='🔄 輪莊：而家由 '+next.name+' 做莊！';
+ publishState();isHost=false;saveSession();render()};
 $('endBtn').onclick=()=>{if(isHost&&confirm('確定提前結束並公佈排名？'))finishSession()};
 function finishSession(){state.phase='finished';state.toast='🏆 一小時結束！最終排名如下，準備抽大獎！';publishState()}
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
- try{if(navigator.share)await navigator.share({title:'魚蝦蟹',text:'入嚟一齊玩魚蝦蟹，房號 '+code,url});
+ try{if(navigator.share)await navigator.share({title:'魚蝦蟹／骰寶',text:'入嚟一齊玩，房號 '+code,url});
  else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
 $('copyBtn').onclick=async()=>{const txt=[...state.players].sort((a,b)=>b.balance-a.balance)
  .map((p,i)=>`${i+1}. ${p.name}：${p.balance.toLocaleString()} 籌碼`).join('\n');
- try{await navigator.clipboard.writeText('魚蝦蟹最終排名\n'+txt);alert('排名已複製')}catch(e){alert(txt)}};
-function sendBet(symbol){if(!state||state.phase!=='betting')return;
+ try{await navigator.clipboard.writeText('最終排名\n'+txt);alert('排名已複製')}catch(e){alert(txt)}};
+function sendBet(key){if(!state||state.phase!=='betting')return;
  const me=state.players.find(p=>p.id===myId);if(!me||me.balance<selChip)return alert('籌碼唔夠');
  if(navigator.vibrate)navigator.vibrate(25);
- if(isHost)hostAction({type:'bet',from:myId,symbol,amount:selChip});
+ if(isHost)hostAction({type:'bet',from:myId,key,amount:selChip});
  else{me.balance-=selChip;state.bets[myId]=state.bets[myId]||{};
-  state.bets[myId][symbol]=(state.bets[myId][symbol]||0)+selChip;render();
-  client.publish(topics().action,JSON.stringify({type:'bet',from:myId,symbol,amount:selChip}),{qos:0})}}
+  state.bets[myId][key]=(state.bets[myId][key]||0)+selChip;render();
+  client.publish(topics().action,JSON.stringify({type:'bet',from:myId,key,amount:selChip}),{qos:0})}}
 $('clearBtn').onclick=()=>{if(!state||state.phase!=='betting')return;
  if(isHost)hostAction({type:'clear',from:myId});
  else{const me=state.players.find(p=>p.id===myId),b=state.bets[myId]||{};
@@ -148,31 +187,56 @@ setInterval(()=>{if(state&&state.sessionEndsAt&&state.phase!=='lobby'&&state.pha
  const left=state.sessionEndsAt-(Date.now()+clockOffset);
  $('sessionText').textContent='剩餘 '+fmtLeft(left);
  if(left<=0&&isHost&&state.phase==='betting')finishSession()}},500);
+function cell(key,inner,win){const total=Object.values(state.bets).reduce((a,b)=>a+(b[key]||0),0);
+ const mine=(state.bets[myId]||{})[key];
+ return`<div class="cell ${win?'win':''}" onclick="sendBet('${key}')">${inner}
+ <small>全場 ${total.toLocaleString()}</small><br><span class="myBet">${mine?'我落 '+mine.toLocaleString():''}</span></div>`}
+function fishBoard(){const byId=id=>SYMBOLS.find(s=>s.id===id);
+ const c=id=>{const s=byId(id);return cell(id,`<div class="emo" style="color:${s.color}">${s.emo}</div><b style="color:${s.color}">${s.name}</b>`,
+   state.phase==='result'&&state.dice.includes(s.v))};
+ return`<div class="board">${c('coin')}<div class="cell titleCell">高慶坊<br><small>魚蝦蟹</small></div><div class="cell titleCell">🎲<br><small>一中一賠</small></div>${c('gourd')}
+ ${c('crab')}${c('fish')}${c('chicken')}${c('prawn')}</div>`}
+function sicBoard(){const total=state.dice.reduce((a,x)=>a+x,0),triple=state.dice.length===3&&state.dice[0]===state.dice[1]&&state.dice[1]===state.dice[2];
+ const res=state.phase==='result';
+ let h=`<div class="sicGrid bigSmall">
+ ${cell('small',`<b>小</b><small>4–10 點・1賠1・圍骰通殺</small>`,res&&total>=4&&total<=10&&!triple)}
+ ${cell('big',`<b>大</b><small>11–17 點・1賠1・圍骰通殺</small>`,res&&total>=11&&total<=17&&!triple)}</div>`;
+ h+='<div class="sectionTitle">單點（中幾粒賠幾倍）</div><div class="sicGrid" style="grid-template-columns:repeat(6,1fr)">'
+  +[1,2,3,4,5,6].map(v=>cell('single'+v,`<div class="emo">${'⚀⚁⚂⚃⚄⚅'[v-1]}</div><b>${v}</b>`,res&&state.dice.includes(v))).join('')+'</div>';
+ h+='<div class="sectionTitle">總點數</div><div class="sicGrid" style="grid-template-columns:repeat(7,1fr)">'
+  +Object.keys(TOTAL_ODDS).map(t=>cell('total'+t,`<b>${t}</b><small>1賠${TOTAL_ODDS[t]}</small>`,res&&total===+t)).join('')+'</div>';
+ h+=`<button class="secondary" onclick="showMore=!showMore;render()">${showMore?'收起':'更多投注：對子／圍骰／兩粒組合'}</button>`;
+ if(showMore){
+  h+='<div class="sectionTitle">對子（指定一對・1賠8）</div><div class="sicGrid" style="grid-template-columns:repeat(6,1fr)">'
+   +[1,2,3,4,5,6].map(v=>cell('pair'+v,`<b>${v} ${v}</b>`,res&&state.dice.filter(d=>d===v).length>=2)).join('')+'</div>';
+  h+='<div class="sectionTitle">圍骰</div><div class="sicGrid" style="grid-template-columns:repeat(4,1fr)">'
+   +cell('anyTriple','<b>全圍</b><small>任何圍骰・1賠24</small>',res&&triple)
+   +[1,2,3,4,5,6].map(v=>cell('triple'+v,`<b>${v}${v}${v}</b><small>1賠150</small>`,res&&triple&&state.dice[0]===v)).join('')+'</div>';
+  h+='<div class="sectionTitle">兩粒組合（1賠5）</div><div class="sicGrid" style="grid-template-columns:repeat(5,1fr)">';
+  for(let a=1;a<=6;a++)for(let b=a+1;b<=6;b++)
+   h+=cell(`combo${a}-${b}`,`<b>${a}・${b}</b>`,res&&state.dice.includes(a)&&state.dice.includes(b));
+  h+='</div>'}
+ return h}
 function render(){if(!state)return;$('codeText').textContent=code;
- $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span><span>${p.balance.toLocaleString()}</span></div>`).join('');
+ $('lobbyMode').textContent=state.mode==='fish'?'🐟 魚蝦蟹枱':'🎲 骰寶枱';
+ $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（莊家）':''}${p.id===myId?'・你':''}</span><span>${p.balance.toLocaleString()}</span></div>`).join('');
  $('startBtn').classList.toggle('hidden',!isHost);
  if(state.phase==='lobby'){show('lobby');return}
  show('game');
- const me=state.players.find(p=>p.id===myId);
- $('roundText').textContent='第 '+state.round+' 局';
+ const me=state.players.find(p=>p.id===myId),banker=state.players.find(p=>p.id===state.hostId);
+ $('roundText').textContent=(state.mode==='fish'?'🐟 ':'🎲 ')+'第 '+state.round+' 局';
+ $('bankerText').textContent='莊家：'+(banker?banker.name:'-');
  $('balanceText').textContent='籌碼 '+(me?me.balance.toLocaleString():'-');
  if(state.sessionEndsAt)$('sessionText').textContent='剩餘 '+fmtLeft(state.sessionEndsAt-(Date.now()+clockOffset));
  $('toast').textContent=state.toast||'';
- // dice
  clearInterval(rollAnim);
- if(state.phase==='rolling'){const draw=()=>{$('dice').innerHTML=[0,0,0].map(()=>{const s=SYMBOLS[Math.floor(Math.random()*6)];
-   return`<div class="die rolling">${s.emo}<small>${s.name}</small></div>`}).join('')};draw();rollAnim=setInterval(draw,160)}
- else if(state.dice&&state.dice.length){$('dice').innerHTML=state.dice.map(d=>{const s=SYMBOLS.find(x=>x.id===d);
-   return`<div class="die">${s.emo}<small>${s.name}</small></div>`}).join('')}
+ const dieHtml=v=>{const s=SYMBOLS.find(x=>x.v===v);
+  return`<div class="die">${state.mode==='fish'?s.emo:'⚀⚁⚂⚃⚄⚅'[v-1]}<small>${state.mode==='fish'?s.name:v+' 點'}</small></div>`};
+ if(state.phase==='rolling'){const draw=()=>{$('dice').innerHTML=[0,0,0].map(()=>dieHtml(1+Math.floor(Math.random()*6)).replace('class="die"','class="die rolling"')).join('')};draw();rollAnim=setInterval(draw,160)}
+ else if(state.dice&&state.dice.length)$('dice').innerHTML=state.dice.map(dieHtml).join('');
  else $('dice').innerHTML=[0,0,0].map(()=>'<div class="die">🎲<small>未開</small></div>').join('');
- // chips
  $('chips').innerHTML=[100,200,500,1000].map(v=>`<button class="chip ${selChip===v?'sel':''}" style="background:${CHIP_COLORS[v]}" onclick="selChip=${v};render()">${v}</button>`).join('');
- // board
- const myBets=state.bets[myId]||{};
- $('board').innerHTML=SYMBOLS.map(s=>{const total=Object.values(state.bets).reduce((a,b)=>a+(b[s.id]||0),0);
-  const win=state.phase==='result'&&state.dice.includes(s.id);
-  return`<div class="cell ${win?'win':''}" onclick="sendBet('${s.id}')"><div class="emo">${s.emo}</div><b>${s.name}</b>
-  <small>全場落注 ${total.toLocaleString()}</small><br><span class="myBet">${myBets[s.id]?'我落咗 '+myBets[s.id].toLocaleString():''}</span></div>`}).join('');
+ $('boardWrap').innerHTML=state.mode==='fish'?fishBoard():sicBoard();
  $('clearBtn').disabled=state.phase!=='betting';
  $('hostControls').classList.toggle('hidden',!isHost);
  $('rollBtn').classList.toggle('hidden',state.phase!=='betting');
@@ -181,15 +245,15 @@ function render(){if(!state)return;$('codeText').textContent=code;
  $('copyBtn').classList.toggle('hidden',state.phase!=='finished');
  $('ranking').innerHTML=[...state.players].sort((a,b)=>b.balance-a.balance).map((p,i)=>{
   const w=state.lastWin&&state.lastWin[p.id];
-  return`<div class="player"><span>${i+1}. ${p.name}${p.id===myId?'・你':''}</span><span>${p.balance.toLocaleString()}${state.phase==='result'&&w?`（${w>0?'+':''}${w.toLocaleString()}）`:''}</span></div>`}).join('');
+  return`<div class="player"><span>${i+1}. ${p.name}${p.id===state.hostId?'（莊）':''}${p.id===myId?'・你':''}</span><span>${p.balance.toLocaleString()}${state.phase==='result'&&w?`（${w>0?'+':''}${w.toLocaleString()}）`:''}</span></div>`}).join('');
 }
 window.sendBet=sendBet;
 try{const sess=JSON.parse(localStorage.getItem('fpcSession')||'null');
- if(sess&&sess.code){$('resumeBtn').classList.remove('hidden');$('resumeBtn').textContent='回到上一局房間 '+sess.code;
+ if(sess&&sess.code){$('resumeBtn').classList.remove('hidden');$('resumeBtn').textContent='回到上一枱 '+sess.code;
   $('resumeBtn').onclick=()=>{code=sess.code;isHost=!!sess.isHost;if(sess.name)$('myName').value=sess.name;keepAwake();
    if(isHost&&sess.state){state=sess.state;connect(()=>{publishState();render()})}
    else connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))
      client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim()}),{qos:0})};
     sendJoin();const t=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId))clearInterval(t);else sendJoin()},2000);
-    $('homeMsg').textContent='重新加入房間中……'})}}}catch(e){}
+    $('homeMsg').textContent='重新加入中……'})}}}catch(e){}
 </script></body></html>
