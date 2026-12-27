@@ -25,21 +25,24 @@ canvas{width:100%;aspect-ratio:16/10;background:#bae6fd;border-radius:16px;displ
 #game.fs #joy{display:none}
 #game.fs .controls{position:absolute;inset:0;z-index:6;margin:0;pointer-events:none}
 #game.fs .controls button{pointer-events:auto}
-#game.fs .controls .pad:first-child{position:absolute;left:18px;bottom:22px}
+#game.fs .controls .pad:first-child{position:absolute;left:18px;bottom:18px}
+#dpad{display:grid!important;grid-template-columns:54px 54px 54px;grid-template-rows:54px 54px;gap:4px}
+#btnU{grid-column:2}#btnL{grid-column:1;grid-row:2}#btnR{grid-column:3;grid-row:2}#btnD{grid-column:2;grid-row:2}
+#dpad .ctl{width:54px;height:54px}
 #game.fs .controls .pad:last-child{position:absolute;right:18px;bottom:22px;align-items:flex-end}
 #btnJump{display:none!important}
-#btnMelee,#btnRanged{position:absolute;bottom:22px}
-#game.fs #btnMelee{right:150px}#game.fs #btnRanged{right:84px}
+#btnRanged{position:absolute;bottom:26px;width:84px;height:84px;font-size:40px}
+#game.fs #btnRanged{right:104px}
 #game.fs #btnBubble{width:58px;height:58px}
 #game.fs .ctl{background:#00000055;border-color:#ffffff88;backdrop-filter:blur(2px)}
 #rotateTip{display:none;position:fixed;inset:0;z-index:99;background:#052e16;color:#fff;
  align-items:center;justify-content:center;text-align:center;font-size:22px;padding:30px}
 @media(orientation:portrait){body.playing #rotateTip{display:flex}}
 </style></head><body><main class="wrap">
-<h1>🫧 最強泡泡雞馬・港式角色篇</h1><div class="sub">揀角色・起陷阱・鬥快去終點・近戰遠戰吹泡泡・2–4 人</div>
+<h1>💣 炸彈雞馬・港式角色篇</h1><div class="sub">炸彈人式迷宮・放炸彈炸箱執錢・2–4 人</div>
 
 <section class="panel" id="home">
-<p class="note">搶錢模式：每回合 90 秒，喺地圖地面左右走執金幣同寶藏，執得越多錢分數越高；俾人打中要扣錢做醫藥費，俾打爆血條扣得更重。5 回合 5 張香港地圖，總錢最多贏。</p>
+<p class="note">炸彈人模式：喺迷宮入面四方向走，放炸彈炸開木箱，執金幣同寶藏；爆炸十字火柱會傷人，俾炸中扣錢做醫藥費，俾炸爆血條扣得更重。每回合 90 秒，5 張香港地圖輪住玩，總錢最多贏。</p>
 <label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
 <button id="createBtn">開新房間做主持</button>
 <label>或者輸入房號加入</label><input id="roomCode" maxlength="6" placeholder="ABC123">
@@ -65,8 +68,8 @@ canvas{width:100%;aspect-ratio:16/10;background:#bae6fd;border-radius:16px;displ
 <canvas id="cv" width="1280" height="600"></canvas>
 <div id="joy"><div id="joyKnob"></div></div>
 <div class="controls" id="controls">
- <div class="pad"><button class="ctl" id="btnL">◀</button><button class="ctl" id="btnR">▶</button></div>
- <div class="pad"><button class="ctl" id="btnMelee">⚔️</button><button class="ctl" id="btnRanged">🎯</button><button class="ctl big" id="btnJump">⬆</button><button class="ctl big" id="btnBubble">🫧</button></div>
+ <div class="pad" id="dpad"><button class="ctl" id="btnU">▲</button><button class="ctl" id="btnL">◀</button><button class="ctl" id="btnR">▶</button><button class="ctl" id="btnD">▼</button></div>
+ <div class="pad"><button class="ctl" id="btnMelee" style="display:none">⚔️</button><button class="ctl" id="btnRanged">💣</button><button class="ctl big" id="btnJump">⬆</button><button class="ctl big" id="btnBubble">🫧</button></div>
 </div>
 <button id="hostBtn" class="hidden"></button>
 </section>
@@ -97,7 +100,7 @@ const charImg={},iconImg={};
 CHARACTERS.forEach(c=>{const im=new Image();im.src=SPRITES['characters/'+c.id];charImg[c.id]=im;
  ['melee','ranged','trap'].forEach(k=>{const i2=new Image();i2.src=SPRITES['icons/'+c.id+'_'+k];iconImg[c.id+'_'+k]=i2})});
 const ITEMS=[{id:'chartrap',emo:'⭐',name:'角色陷阱'},{id:'plank',emo:'🪵',name:'木板（輔助）'},{id:'spring',emo:'🌀',name:'彈簧（跳更高）'},{id:'spike',emo:'🔺',name:'尖刺'},{id:'saw',emo:'⚙️',name:'電鋸'},{id:'bomb',emo:'💣',name:'炸彈'},{id:'bubbler',emo:'🫧',name:'泡泡機'}];
-const W=1600,H=750,CELL=80,GRAV=0.5;
+const W=960,H=704,CELL=64,GRAV=0.5,COLS=15,ROWS=11;
 const LAYOUTS={
 'victoria-harbour':[[0,610,360,30],[420,660,200,22],[700,560,260,24],[1030,640,170,22],[1240,560,180,22],[1420,500,180,28],[520,430,150,18],[900,420,150,18]],
 'mong-kok':[[0,600,330,30],[390,520,170,20],[620,440,170,20],[850,360,170,20],[1080,300,170,20],[1310,380,150,20],[1440,470,160,28],[500,300,130,18]],
@@ -115,7 +118,7 @@ $('myName').value=localStorage.getItem('bombName')||'';
 const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
 let client=null,code='',isHost=false,state=null,inputs={},clockOffset=0,selItem='plank';
 const displayPos={},particles=[];
-const myInput={left:false,right:false,axis:0,jumpSeq:0,attackSeq:0,meleeSeq:0,rangedSeq:0};
+const myInput={left:false,right:false,up:false,down:false,axis:0,jumpSeq:0,attackSeq:0,meleeSeq:0,rangedSeq:0};
 let wakeLock=null;async function keepAwake(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
@@ -137,7 +140,7 @@ function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅
 function newPlayer(id,name,i){return{id,name,character:CHARACTERS[i%14].id,hp:100,x:70+i*55,y:520,vx:0,vy:0,faceDir:1,score:0,money:0,placed:0,finished:0,dead:false,trappedUntil:0,lastBubble:0,jumps:0,lastJumpSeq:0,lastAttackSeq:0,lastMeleeSeq:0,lastRangedSeq:0,lastMelee:0,lastRanged:0,stunUntil:0,slowUntil:0,blindUntil:0,reverseUntil:0,sealedUntil:0,dotUntil:0,dotOwner:null,swingUntil:0,coyote:0,jumpBuffer:0,grounded:false}}
 $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;
  code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- state={phase:'lobby',map:'victoria-harbour',hostId:myId,players:[newPlayer(myId,n,0)],items:[],bubbles:[],projectiles:[],coins:[],round:1,endsAt:null,toast:'',finishOrder:[]};
+ state={phase:'lobby',map:'victoria-harbour',hostId:myId,players:[newPlayer(myId,n,0)],items:[],bubbles:[],projectiles:[],coins:[],bombs:[],crates:[],flames:[],round:1,endsAt:null,toast:'',finishOrder:[]};
  inputs[myId]=myInput;keepAwake();connect(()=>{publishState();show('lobby');
   setInterval(()=>{if(isHost&&state.phase==='lobby')publishState()},4000)})};
 $('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();
@@ -174,17 +177,22 @@ function hostAction(m){
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
  try{if(navigator.share)await navigator.share({title:'最強泡泡雞馬',text:'入嚟一齊玩，房號 '+code,url});
  else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
-function resetPositions(){state.players.forEach((p,i)=>{p.x=120+i*90;p.y=620;p.vx=0;p.vy=0;p.faceDir=1;p.finished=0;p.dead=false;p.trappedUntil=0;p.jumps=0});
- state.bubbles=[];state.projectiles=[];state.finishOrder=[];
+function resetPositions(){state.players.forEach((p,i)=>{p.x=[96,864,864,96][i%4];p.y=[96,96,608,608][i%4];p.vx=0;p.vy=0;p.faceDir=1;p.finished=0;p.dead=false;p.trappedUntil=0;p.jumps=0});
+ state.bubbles=[];state.projectiles=[];state.bombs=[];state.flames=[];state.finishOrder=[];
  state.players.forEach(p=>{p.hp=100;p.stunUntil=0;p.slowUntil=0;p.blindUntil=0;p.reverseUntil=0;p.sealedUntil=0;p.dotUntil=0})}
 function startBuild(){startRace()}
 function spawnCoin(){const r=Math.random();
  return{x:60+Math.random()*(W-120),y:586,v:r<0.12?100:r<0.4?50:20,
   kind:r<0.12?'gem':r<0.4?'bag':'coin',id:'c'+Date.now()+Math.random().toString(36).slice(2,6)}}
 function startRace(){state.phase='race';state.endsAt=Date.now()+90000;resetPositions();
- state.coins=Array.from({length:26},spawnCoin);
+ state.crates=[];
+ for(let gx=0;gx<COLS;gx++)for(let gy=0;gy<ROWS;gy++){
+  if(gx%2===1&&gy%2===1)continue;
+  if((gx<2&&gy<2)||(gx>COLS-3&&gy<2)||(gx>COLS-3&&gy>ROWS-3)||(gx<2&&gy>ROWS-3))continue;
+  if(Math.random()<0.55)state.crates.push({gx,gy})}
+ state.coins=[];
  state.items.forEach(i=>{i.exploded=false;i.lastBlow=0});
- state.toast='💰 第 '+state.round+' 回合・'+(MAPS.find(([id])=>id===state.map)||[])[1]+'：90 秒搶錢！';publishState()}
+ state.toast='💣 第 '+state.round+' 回合・'+(MAPS.find(([id])=>id===state.map)||[])[1]+'：炸箱搶錢！';publishState()}
 $('fsBtn').onclick=async()=>{try{await document.documentElement.requestFullscreen();
  if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){alert('呢個瀏覽器唔支援自動全屏，請手動打橫手機。')}};
 $('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<2)return alert('至少要 2 位玩家');
@@ -221,7 +229,7 @@ function bindHold(id,key){const el=$(id);
  const off=e=>{e.preventDefault();myInput[key]=false;el.classList.remove('on');sendInput()};
  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
  el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off)}
-bindHold('btnL','left');bindHold('btnR','right');
+bindHold('btnL','left');bindHold('btnR','right');bindHold('btnU','up');bindHold('btnD','down');
 (function(){const joy=$('joy'),knob=$('joyKnob');let pid=null;
  const setAxis=e=>{const r=joy.getBoundingClientRect(),cx=r.left+r.width/2;
   let dx=(e.clientX-cx)/(r.width/2);dx=Math.max(-1,Math.min(1,dx));
@@ -238,6 +246,8 @@ $('btnBubble').addEventListener('pointerdown',e=>{e.preventDefault();myInput.att
 $('btnMelee').addEventListener('pointerdown',e=>{e.preventDefault();myInput.meleeSeq++;sendInput();if(navigator.vibrate)navigator.vibrate(20)});
 $('btnRanged').addEventListener('pointerdown',e=>{e.preventDefault();myInput.rangedSeq++;sendInput();if(navigator.vibrate)navigator.vibrate(20)});
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){myInput.left=true;sendInput()}
+ if(e.key==='ArrowUp'){myInput.up=true;sendInput()}
+ if(e.key==='ArrowDown'){myInput.down=true;sendInput()}
  if(e.key==='ArrowRight'){myInput.right=true;sendInput()}
  if(e.key==='ArrowUp'||e.key===' '){myInput.jumpSeq++;sendInput()}
  if(e.key.toLowerCase()==='z'){myInput.attackSeq++;sendInput()}
@@ -285,11 +295,10 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
     if(ch.melee.breakTrap)state.items=state.items.filter(it=>
      !(Math.hypot(it.gx*CELL+40-p.x,it.gy*CELL+40-p.y)<95&&it.item!=='plank'))}}
   if(inp.rangedSeq!==p.lastRangedSeq){p.lastRangedSeq=inp.rangedSeq;
-   if(!trapped&&!stunned&&!sealed&&now-p.lastRanged>1100){p.lastRanged=now;
-    const n=ch.ranged.count||1;
-    for(let i=0;i<n;i++)state.projectiles.push({x:p.x+p.faceDir*34,y:p.y-10+(i-(n-1)/2)*16,
-     vx:p.faceDir*ch.ranged.speed,vy:ch.ranged.arc?-6:(i-(n-1)/2)*1.6,
-     owner:p.id,char:p.character,born:now,bounces:0})}}
+   if(!trapped&&!stunned&&now-p.lastRanged>900){p.lastRanged=now;
+    const gx=Math.floor(p.x/CELL),gy=Math.floor(p.y/CELL);
+    if(!state.bombs.some(b=>b.gx===gx&&b.gy===gy))
+     state.bombs.push({gx,gy,owner:p.id,char:p.character,explodeAt:now+2400,range:2})}}
   if(now<p.dotUntil&&Math.random()<0.08)hurt(p,1,p.dotOwner);
   if(trapped){p.vy=-1.5;p.vx*=0.9;if(p.y<60)p.trappedUntil=now}
   else{let L=inp.left,R=inp.right;
@@ -302,10 +311,20 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
    if(Math.abs(p.vx)<0.05)p.vx=0;
    if(L)p.faceDir=-1;if(R)p.faceDir=1;
    p.vy=Math.min(p.vy+GRAV*(p.vy<0?0.9:1.15),12.5)}
-  const prevY=p.y;p.x+=p.vx;
-  if(trapped){p.y+=p.vy;if(p.y<300)p.y=300}
-  else{p.y=620;p.vy=0;p.grounded=true}
-  p.x=Math.max(30,Math.min(W-30,p.x));
+  const spd2=stunned?0:(now<p.slowUntil?2.2:3.6);
+  let mx=(inp.left?-spd2:0)+(inp.right?spd2:0),my=(inp.up?-spd2:0)+(inp.down?spd2:0);
+  if(now<p.reverseUntil){mx=-mx;my=-my}
+  if(mx&&my){mx*=0.72;my*=0.72}
+  if(mx)p.faceDir=mx>0?1:-1;
+  p.vx=mx;p.vy=my;
+  const solid=(x,y)=>{const gx=Math.floor(x/CELL),gy=Math.floor(y/CELL);
+   if(gx<0||gy<0||gx>=COLS||gy>=ROWS)return true;
+   if(gx%2===1&&gy%2===1)return true;
+   return state.crates.some(c=>c.gx===gx&&c.gy===gy)};
+  const tryMove=(dx,dy)=>{const nx=p.x+dx,ny=p.y+dy,r=20;
+   if(!solid(nx-r,ny-r)&&!solid(nx+r,ny-r)&&!solid(nx-r,ny+r)&&!solid(nx+r,ny+r)){p.x=nx;p.y=ny}};
+  if(!trapped){tryMove(mx,0);tryMove(0,my)}
+  p.grounded=true;
   p.grounded=!trapped;
   // items interaction
   for(const it of state.items){const cx=it.gx*CELL+40,cy=it.gy*CELL+40;
@@ -351,9 +370,28 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
   return true});
  state.coins=state.coins.filter(c=>{for(const p of state.players){
    if(p.dead)continue;
-   if(Math.hypot(p.x-c.x,p.y-c.y)<46){p.money=(p.money||0)+c.v;p.score=p.money;
+   if(Math.hypot(p.x-c.x,p.y-c.y)<42){p.money=(p.money||0)+c.v;p.score=p.money;
     setTimeout(()=>{},0);return false}}return true});
- while(state.coins.length<26)state.coins.push(spawnCoin());
+ state.bombs=state.bombs.filter(b=>{if(now<b.explodeAt)return true;
+  const cells=[[b.gx,b.gy]];
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+   for(let i=1;i<=b.range;i++){const gx=b.gx+dx*i,gy=b.gy+dy*i;
+    if(gx<0||gy<0||gx>=COLS||gy>=ROWS)break;
+    if(gx%2===1&&gy%2===1)break;
+    cells.push([gx,gy]);
+    const ci=state.crates.findIndex(c=>c.gx===gx&&c.gy===gy);
+    if(ci>=0){state.crates.splice(ci,1);
+     if(Math.random()<0.75){const r=Math.random();
+      state.coins.push({x:gx*CELL+32,y:gy*CELL+32,v:r<0.15?100:r<0.45?50:20,
+       kind:r<0.15?'gem':r<0.45?'bag':'coin',id:'c'+now+gx+'-'+gy})}
+     break}}});
+  cells.forEach(([gx,gy])=>state.flames.push({gx,gy,until:now+550,owner:b.owner}));
+  return false});
+ state.flames=state.flames.filter(f=>now<f.until);
+ state.flames.forEach(f=>{state.players.forEach(p=>{
+  if(p.dead)return;
+  if(Math.floor(p.x/CELL)===f.gx&&Math.floor(p.y/CELL)===f.gy&&now-(p.lastFlame||0)>600){
+   p.lastFlame=now;hurt(p,34,f.owner)}})});
  // bubblers
  state.items.forEach(it=>{if(it.item==='bubbler'&&now-it.lastBlow>1800){it.lastBlow=now;
   state.bubbles.push({x:it.gx*CELL+40,y:it.gy*CELL+30,vx:(Math.random()<0.5?-1:1)*4.5,vy:-0.5,owner:it.owner,born:now,trappedId:null})}});
@@ -368,7 +406,7 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
    if(Math.hypot(p.x-b.x,p.y-b.y)<42){b.trappedId=p.id;p.trappedUntil=now+2800;p.vx=0;p.vy=-1.5;break}}
   return true});
  state.players.forEach(p=>{if(p.dead&&now-(p.deadAt||0)>1800){
-  p.dead=false;p.hp=100;p.x=120+state.players.indexOf(p)*90;p.y=620;p.vx=0;p.vy=0}});
+  p.dead=false;p.hp=100;p.x=[96,864,864,96][state.players.indexOf(p)%4];p.y=[96,96,608,608][state.players.indexOf(p)%4];p.vx=0;p.vy=0}});
  if(now>=state.endsAt){state.phase='roundEnd';
   const rank=[...state.players].sort((a,b)=>b.money-a.money);
   state.toast=`第 ${state.round} 回合完！${rank[0].name} 暫時最有錢 💰${rank[0].money}`}
@@ -380,14 +418,14 @@ function fitCanvas(){const cv=$('cv');const w=innerWidth,h=innerHeight;
  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
 addEventListener('resize',fitCanvas);addEventListener('orientationchange',()=>setTimeout(fitCanvas,300));fitCanvas();
 function draw(){const cv=$('cv'),ctx=cv.getContext('2d'),now=Date.now()+clockOffset;
- const VW=cv.width,VH=cv.height,scale=VH/H;
+ const VW=cv.width,VH=cv.height,scale=Math.min(VH/H,VW/W);
  const meCam=state?state.players.find(p=>p.id===myId):null;
  const focus=meCam?(displayPos[meCam.id]||meCam):{x:0};
- const targetCam=Math.max(0,Math.min(W-VW/scale,focus.x-VW/scale*0.38));
+ const targetCam=0;
  camX+=(targetCam-camX)*0.12;if(Math.abs(targetCam-camX)>500)camX=targetCam;
- ctx.setTransform(scale,0,0,scale,-camX*scale,0);
+ ctx.setTransform(scale,0,0,scale,(VW-W*scale)/2-camX*scale,(VH-H*scale)/2);
  const bg=state?mapImg[state.map]:null;
- if(bg&&bg.complete&&bg.naturalWidth){ctx.drawImage(bg,0,0,W,H)}
+ if(bg&&bg.complete&&bg.naturalWidth){ctx.drawImage(bg,0,0,W,H);ctx.fillStyle='rgba(5,30,20,0.45)';ctx.fillRect(0,0,W,H)}
  else{const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7dd3fc');sky.addColorStop(1,'#dcfce7');
  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H)}
  if(!(bg&&bg.complete&&bg.naturalWidth)){ctx.font='44px serif';ctx.fillText('☀️',40,60);
@@ -414,8 +452,21 @@ function draw(){const cv=$('cv'),ctx=cv.getContext('2d'),now=Date.now()+clockOff
   ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,pl.h,8);ctx.fill();
   ctx.fillStyle='#4ade80';ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,8,4);ctx.fill();
   ctx.fillStyle='#22c55e';for(let x=pl.x+8;x<pl.x+pl.w-6;x+=22)ctx.fillRect(x,pl.y-3,3,5)});
- ctx.fillStyle='rgba(0,0,0,0.25)';ctx.fillRect(0,644,W,10);
- ctx.fillStyle='rgba(255,255,255,0.35)';ctx.fillRect(0,644,W,3);
+ ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1;
+ for(let x=0;x<=W;x+=CELL){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+ for(let y=0;y<=H;y+=CELL){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ for(let gx=1;gx<COLS;gx+=2)for(let gy=1;gy<ROWS;gy+=2){
+  ctx.fillStyle='#475569';ctx.beginPath();ctx.roundRect(gx*CELL+3,gy*CELL+3,CELL-6,CELL-6,10);ctx.fill();
+  ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.roundRect(gx*CELL+3,gy*CELL+3,CELL-6,14,7);ctx.fill()}
+ if(state){state.crates.forEach(c=>{ctx.font='46px serif';ctx.textAlign='center';
+   ctx.fillText('📦',c.gx*CELL+32,c.gy*CELL+46);ctx.textAlign='left'});
+  state.bombs.forEach(b=>{const pulse=1+Math.sin(now/110)*0.12;
+   ctx.save();ctx.translate(b.gx*CELL+32,b.gy*CELL+34);ctx.scale(pulse,pulse);
+   ctx.font='42px serif';ctx.textAlign='center';ctx.fillText('💣',0,14);ctx.restore();ctx.textAlign='left'});
+  state.flames.forEach(f=>{ctx.fillStyle='rgba(249,115,22,0.75)';
+   ctx.beginPath();ctx.roundRect(f.gx*CELL+2,f.gy*CELL+2,CELL-4,CELL-4,12);ctx.fill();
+   ctx.font='38px serif';ctx.textAlign='center';
+   ctx.fillText('🔥',f.gx*CELL+32,f.gy*CELL+44);ctx.textAlign='left'})}
  // goal
  if(false){ctx.strokeStyle='#78350f';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(GOAL.x,GOAL.y+70);ctx.lineTo(GOAL.x,GOAL.y-40);ctx.stroke();
  ctx.fillStyle='#dc2626';ctx.beginPath();ctx.moveTo(GOAL.x,GOAL.y-40);ctx.lineTo(GOAL.x+52,GOAL.y-26);ctx.lineTo(GOAL.x,GOAL.y-12);ctx.fill();
