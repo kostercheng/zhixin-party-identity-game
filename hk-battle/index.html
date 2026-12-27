@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>知心・港島泡泡大亂鬥</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}body{margin:0;min-height:100vh;font-family:"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:linear-gradient(#0b1e3a,#123,#071426);color:#fff;padding:12px}
+.wrap{width:min(760px,100%);margin:auto}h1{text-align:center;margin:4px 0;color:#ffd98a;font-size:clamp(28px,7vw,42px)}.sub{text-align:center;color:#bcd7ff;margin-bottom:12px}
+.panel{background:#ffffff14;border:1px solid #ffffff2e;border-radius:22px;padding:18px}.hidden{display:none!important}.note{color:#dbeafe;line-height:1.65}
+label{display:block;color:#ffd98a;font-weight:800;margin:12px 0 6px}input{width:100%;border:1px solid #ffffff33;background:#0a1a30;color:#fff;border-radius:13px;padding:13px;font-size:18px}#roomCode{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}
+button{border:0;border-radius:999px;padding:13px 20px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(135deg,#0ea5e9,#2563eb);width:100%;margin-top:12px;cursor:pointer}button.secondary{background:#ffffff1c;border:1px solid #ffffff2e}
+.bigCode{text-align:center;font-size:48px;font-weight:900;letter-spacing:.25em;color:#ffd98a}.player{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #ffffff22}
+#hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;font-weight:800;margin-bottom:8px}#hud span{background:#0006;padding:7px 11px;border-radius:999px}
+canvas{width:100%;aspect-ratio:16/10;background:#87ceeb;border-radius:16px;display:block;touch-action:none}
+.controls{display:flex;justify-content:space-between;margin-top:10px;gap:10px}.pad{display:flex;gap:10px}.ctl{width:72px;height:72px;border-radius:50%;font-size:28px;margin:0;background:#ffffff26;border:2px solid #ffffff44}.ctl:active,.ctl.on{background:#0ea5e9}.ctl.big{width:84px;height:84px;font-size:34px}
+@media(max-width:430px){body{padding:7px}.panel{padding:12px}.ctl{width:60px;height:60px}.ctl.big{width:70px;height:70px}}
+</style></head><body><main class="wrap">
+<h1>🫧 港島泡泡大亂鬥</h1><div class="sub">平台對戰・吹泡泡包住敵人・2–4 人每人一部手機</div>
+
+<section class="panel" id="home">
+<p class="note">喺維港同電車路上面跳嚟跳去，吹泡泡包住敵人！俾泡泡包住會浮起，狂撳掙扎可以早啲出嚟；泡泡升到頂爆開會扣血彈飛。將敵人打跌落海或者打到冇血就得分，3 分鐘最高分贏。操作：◀ ▶ 移動、⬆ 跳（可二段跳）、🫧 吹泡泡。</p>
+<label>你嘅名字</label><input id="myName" maxlength="10" placeholder="例如：子峰">
+<button id="createBtn">開新房間做主持</button>
+<label>或者輸入房號加入</label><input id="roomCode" maxlength="6" placeholder="ABC123">
+<button class="secondary" id="joinBtn">加入房間</button>
+<p class="note" id="homeMsg"></p>
+</section>
+
+<section class="panel hidden" id="lobby">
+<div class="note" style="text-align:center">房號</div><div class="bigCode" id="codeText"></div>
+<button class="secondary" id="shareBtn">分享加入連結</button>
+<label>已加入玩家（2–4 人）</label><div id="lobbyPlayers"></div>
+<button id="startBtn">開始對戰（3 分鐘）</button>
+<p class="note">主持部機要保持開住遊戲，唔好熄畫面，唔好開慳電模式。</p>
+</section>
+
+<section class="panel hidden" id="game">
+<div id="hud"></div>
+<canvas id="cv" width="960" height="600"></canvas>
+<div class="controls">
+ <div class="pad"><button class="ctl" id="btnL">◀</button><button class="ctl" id="btnR">▶</button></div>
+ <div class="pad"><button class="ctl big" id="btnJump">⬆</button><button class="ctl big" id="btnBubble">🫧</button></div>
+</div>
+<button class="secondary hidden" id="againBtn">再嚟一局</button>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const COLORS=['#ef4444','#3b82f6','#22c55e','#f59e0b'],FACES=['😎','🤠','🥳','😺'];
+const W=960,H=600,GRAV=0.65;
+const PLATFORMS=[{x:60,y:500,w:840,h:24},{x:90,y:390,w:210,h:18},{x:660,y:390,w:210,h:18},{x:375,y:300,w:210,h:18},{x:150,y:190,w:170,h:18},{x:640,y:190,w:170,h:18}];
+const myId=localStorage.getItem('fpcId')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('fpcId',v);return v})();
+$('myName').value=localStorage.getItem('bombName')||'';
+const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
+let client=null,code='',isHost=false,state=null,inputs={},clockOffset=0;
+const myInput={left:false,right:false,jumpSeq:0,attackSeq:0};
+let wakeLock=null;async function keepAwake(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+function show(id){['home','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function topics(){return{state:`zhixin-hkbattle/${code}/state`,action:`zhixin-hkbattle/${code}/action`}}
+function publishState(){if(!isHost||!client)return;state.sentAt=Date.now();
+ client.publish(topics().state,JSON.stringify(state),{qos:0,retain:state.phase==='lobby'});render()}
+function connect(cb){
+ if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請重新整理。';return}
+ client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'zhixin-hkb-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
+ let first=true;
+ client.on('connect',()=>{client.subscribe(topics().state,{qos:0});client.subscribe(topics().action,{qos:0});
+  if(first){first=false;cb&&cb()}else if(isHost)publishState();
+  else client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:$('myName').value.trim()}),{qos:0})});
+ client.on('message',(t,payload)=>{let m;try{m=JSON.parse(payload.toString())}catch(e){return}
+  if(t===topics().state){if(!isHost){state=m;clockOffset=(m.sentAt||Date.now())-Date.now();render()}}
+  else if(t===topics().action&&isHost)hostAction(m)});
+}
+function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
+function spawn(i){return{x:180+i*200,y:430,vx:0,vy:0}}
+function newPlayer(id,name,i){const s=spawn(i);return{id,name,color:COLORS[i%4],face:FACES[i%4],x:s.x,y:s.y,vx:0,vy:0,faceDir:i%2?-1:1,hp:100,score:0,trappedUntil:0,lastBubble:0,jumps:0,lastJumpSeq:0,lastAttackSeq:0,deadUntil:0}}
+$('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;
+ code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ state={phase:'lobby',hostId:myId,players:[newPlayer(myId,n,0)],bubbles:[],endsAt:null,toast:''};
+ inputs[myId]=myInput;keepAwake();connect(()=>{publishState();show('lobby');
+  setInterval(()=>{if(isHost&&state.phase==='lobby')publishState()},4000)})};
+$('joinBtn').onclick=()=>{const n=myName();if(!n)return;code=$('roomCode').value.trim().toUpperCase();
+ if(code.length<4)return alert('請輸入房號');isHost=false;keepAwake();
+ connect(()=>{const sendJoin=()=>{if(!(state&&state.players.some(p=>p.id===myId)))
+   client.publish(topics().action,JSON.stringify({type:'join',id:myId,name:n}),{qos:0})};
+  sendJoin();const t=setInterval(()=>{if(state&&state.players.some(p=>p.id===myId))clearInterval(t);else sendJoin()},2000);
+  $('homeMsg').textContent='已連線，尋找房間中……'})};
+function hostAction(m){
+ if(m.type==='join'){if(state.players.some(p=>p.id===m.id)){publishState();return}
+  if(state.phase!=='lobby'||state.players.length>=4)return;
+  let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
+  state.players.push(newPlayer(m.id,name,state.players.length));publishState();return}
+ if(m.type==='input')inputs[m.from]=m.input;
+}
+$('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
+ try{if(navigator.share)await navigator.share({title:'港島泡泡大亂鬥',text:'入嚟一齊玩，房號 '+code,url});
+ else{await navigator.clipboard.writeText(url);alert('加入連結已複製')}}catch(e){}};
+function startGame(){state.phase='playing';state.bubbles=[];state.endsAt=Date.now()+3*60*1000;state.toast='';
+ state.players.forEach((p,i)=>Object.assign(p,newPlayer(p.id,p.name,i)));publishState()}
+$('startBtn').onclick=()=>{if(!isHost)return;if(state.players.length<2)return alert('至少要 2 位玩家');startGame()};
+$('againBtn').onclick=()=>{if(isHost)startGame()};
+// controls
+function sendInput(){if(isHost)inputs[myId]={...myInput};
+ else if(client)client.publish(topics().action,JSON.stringify({type:'input',from:myId,input:{...myInput}}),{qos:0})}
+setInterval(()=>{if(state&&state.phase==='playing')sendInput()},250);
+function bindHold(id,key){const el=$(id);
+ const on=e=>{e.preventDefault();myInput[key]=true;el.classList.add('on');sendInput()};
+ const off=e=>{e.preventDefault();myInput[key]=false;el.classList.remove('on');sendInput()};
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off)}
+bindHold('btnL','left');bindHold('btnR','right');
+$('btnJump').addEventListener('pointerdown',e=>{e.preventDefault();myInput.jumpSeq++;sendInput();if(navigator.vibrate)navigator.vibrate(15)});
+$('btnBubble').addEventListener('pointerdown',e=>{e.preventDefault();myInput.attackSeq++;sendInput();if(navigator.vibrate)navigator.vibrate(25)});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){myInput.left=true;sendInput()}
+ if(e.key==='ArrowRight'){myInput.right=true;sendInput()}
+ if(e.key==='ArrowUp'||e.key===' '){myInput.jumpSeq++;sendInput()}
+ if(e.key.toLowerCase()==='z'||e.key.toLowerCase()==='x'){myInput.attackSeq++;sendInput()}});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft')myInput.left=false;
+ if(e.key==='ArrowRight')myInput.right=false;sendInput()});
+// host simulation
+setInterval(()=>{if(!isHost||!state||state.phase!=='playing')return;
+ const now=Date.now();
+ if(now>=state.endsAt){state.phase='finished';
+  const win=[...state.players].sort((a,b)=>b.score-a.score||b.hp-a.hp)[0];
+  state.toast='🏆 '+win.name+' 贏咗！';publishState();return}
+ state.players.forEach(p=>{
+  const inp=inputs[p.id]||{};
+  if(now<p.deadUntil)return;
+  const trapped=now<p.trappedUntil;
+  if(inp.jumpSeq!==p.lastJumpSeq){p.lastJumpSeq=inp.jumpSeq;
+   if(trapped)p.trappedUntil-=350; // struggle
+   else if(p.jumps<2){p.vy=-13.5;p.jumps++}}
+  if(inp.attackSeq!==p.lastAttackSeq){p.lastAttackSeq=inp.attackSeq;
+   if(trapped)p.trappedUntil-=350;
+   else if(now-p.lastBubble>650){p.lastBubble=now;
+    state.bubbles.push({x:p.x+p.faceDir*34,y:p.y-6,vx:p.faceDir*7,vy:-0.4,owner:p.id,born:now,trappedId:null})}}
+  if(trapped){p.vy=-1.6;p.vx*=0.9;
+   if(p.y<70)p.trappedUntil=now; // reaches top -> pop below
+  }else{
+   const speed=4.6;
+   p.vx=(inp.left?-speed:0)+(inp.right?speed:0);
+   if(inp.left)p.faceDir=-1;if(inp.right)p.faceDir=1;
+   p.vy=Math.min(p.vy+GRAV,16)}
+  p.x+=p.vx;p.y+=p.vy;
+  p.x=Math.max(24,Math.min(W-24,p.x));
+  if(!trapped&&p.vy>=0){for(const pl of PLATFORMS){
+   if(p.x>pl.x-18&&p.x<pl.x+pl.w+18&&p.y+26>=pl.y&&p.y+26<=pl.y+pl.h+16){
+    p.y=pl.y-26;p.vy=0;p.jumps=0;break}}}
+  if(p.y>H+60){p.score-=1;p.hp=100;const s=spawn(state.players.indexOf(p));
+   p.x=s.x;p.y=120;p.vx=0;p.vy=0;p.trappedUntil=0}
+ });
+ // bubbles
+ state.bubbles=state.bubbles.filter(b=>{
+  const age=now-b.born;
+  if(b.trappedId){const victim=state.players.find(p=>p.id===b.trappedId);
+   if(!victim||now>=victim.trappedUntil){
+    if(victim){victim.hp-=20;victim.vy=-9;victim.vx=(Math.random()<0.5?-1:1)*6;
+     const owner=state.players.find(p=>p.id===b.owner);
+     if(victim.hp<=0){if(owner&&owner.id!==victim.id)owner.score+=2;
+      victim.hp=100;victim.deadUntil=now+1500;const s=spawn(state.players.indexOf(victim));
+      victim.x=s.x;victim.y=120;victim.vx=0;victim.vy=0}}
+    return false}
+   b.x=victim.x;b.y=victim.y-4;return true}
+  b.x+=b.vx;b.y+=b.vy;b.vx*=0.985;b.vy-=0.012;
+  if(age>2600||b.x<10||b.x>W-10||b.y<20)return false;
+  for(const p of state.players){
+   if(p.id===b.owner||now<p.trappedUntil||now<p.deadUntil)continue;
+   if(Math.hypot(p.x-b.x,p.y-b.y)<44){b.trappedId=p.id;p.trappedUntil=now+3000;p.vx=0;p.vy=-1.6;break}}
+  return true});
+ publishState();
+},50);
+// render
+function draw(){const cv=$('cv'),ctx=cv.getContext('2d');
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7dd3fc');sky.addColorStop(0.7,'#bae6fd');sky.addColorStop(1,'#0ea5e9');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // skyline
+ ctx.fillStyle='#334155aa';
+ [[0,300,90],[100,240,70],[180,320,60],[720,260,80],[810,310,70],[880,230,80]].forEach(([x,y,w])=>ctx.fillRect(x,y,w,H-y));
+ ctx.fillStyle='#fde68a';for(let i=0;i<60;i++)ctx.fillRect((i*167)%W,260+(i*53)%220,5,7);
+ ctx.font='34px serif';ctx.fillText('🚋',430+Math.sin(Date.now()/2400)*260,492);
+ // sea
+ ctx.fillStyle='#0284c7';ctx.fillRect(0,545,W,55);
+ ctx.fillStyle='#e0f2fe';ctx.font='20px serif';ctx.fillText('〰 〰 〰 〰 〰 〰 〰 〰 〰 〰 〰 〰',40,575);
+ // platforms
+ PLATFORMS.forEach((pl,i)=>{ctx.fillStyle=i===0?'#475569':'#b45309';
+  ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,pl.h,8);ctx.fill();
+  ctx.fillStyle='#fbbf24';ctx.fillRect(pl.x,pl.y,pl.w,4)});
+ if(!state)return;
+ const now=Date.now()+clockOffset;
+ // bubbles
+ state.bubbles.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.trappedId?40:24,0,7);
+  ctx.fillStyle='rgba(186,230,253,0.35)';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.arc(b.x-9,b.y-10,6,0,7);ctx.fillStyle='rgba(255,255,255,0.8)';ctx.fill()});
+ // players
+ state.players.forEach(p=>{if(now<p.deadUntil&&state.phase==='playing')return;
+  ctx.beginPath();ctx.arc(p.x,p.y,26,0,7);ctx.fillStyle=p.color;ctx.fill();
+  ctx.strokeStyle=p.id===myId?'#fff':'#0006';ctx.lineWidth=p.id===myId?4:2;ctx.stroke();
+  ctx.font='26px serif';ctx.textAlign='center';ctx.fillText(p.face,p.x,p.y+9);
+  ctx.font='bold 15px sans-serif';ctx.fillStyle='#fff';
+  ctx.fillText(p.name+(p.id===myId?'（你）':''),p.x,p.y-40);
+  ctx.fillStyle='#0008';ctx.fillRect(p.x-26,p.y-36,52,6);
+  ctx.fillStyle=p.hp>40?'#4ade80':'#f87171';ctx.fillRect(p.x-26,p.y-36,52*Math.max(0,p.hp)/100,6);
+  ctx.textAlign='left'});
+ if(state.toast){ctx.font='bold 44px sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=6;
+  ctx.strokeText(state.toast,W/2,110);ctx.fillText(state.toast,W/2,110);ctx.textAlign='left'}}
+function fmtLeft(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);
+ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function render(){if(!state)return;$('codeText').textContent=code;
+ $('lobbyPlayers').innerHTML=state.players.map((p,i)=>`<div class="player"><span>${p.face} ${p.name}${p.id===state.hostId?'（主持）':''}${p.id===myId?'・你':''}</span></div>`).join('');
+ $('startBtn').classList.toggle('hidden',!isHost);
+ if(state.phase==='lobby'){show('lobby');return}
+ show('game');
+ const left=state.endsAt?fmtLeft(state.endsAt-(Date.now()+clockOffset)):'-';
+ $('hud').innerHTML=`<span>⏱ ${state.phase==='finished'?'完場':left}</span>`
+  +state.players.map(p=>`<span style="background:${p.color}">${p.face} ${p.name} ${p.score}分 ❤${Math.max(0,p.hp)}</span>`).join('');
+ $('againBtn').classList.toggle('hidden',!(isHost&&state.phase==='finished'));
+ draw()}
+setInterval(()=>{if(state&&state.phase!=='lobby')render()},500);
+</script></body></html>
