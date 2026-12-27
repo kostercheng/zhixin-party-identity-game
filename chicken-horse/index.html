@@ -37,6 +37,7 @@ canvas{width:100%;aspect-ratio:16/10;background:#bae6fd;border-radius:16px;displ
 <section class="panel hidden" id="game">
 <div id="hud"></div>
 <div class="palette hidden" id="palette"></div>
+<button class="secondary hidden" id="undoBtn" style="width:auto;padding:9px 16px">↩ 撤回我啱啱放嗰件</button>
 <canvas id="cv" width="960" height="600"></canvas>
 <div class="controls" id="controls">
  <div class="pad"><button class="ctl" id="btnL">◀</button><button class="ctl" id="btnR">▶</button></div>
@@ -55,6 +56,7 @@ const myId=localStorage.getItem('fpcId')||(()=>{const v='p'+Math.random().toStri
 $('myName').value=localStorage.getItem('bombName')||'';
 const q=new URLSearchParams(location.search);if(q.get('room'))$('roomCode').value=q.get('room').toUpperCase();
 let client=null,code='',isHost=false,state=null,inputs={},clockOffset=0,selItem='plank';
+const displayPos={},particles=[];
 const myInput={left:false,right:false,jumpSeq:0,attackSeq:0};
 let wakeLock=null;async function keepAwake(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
@@ -74,7 +76,7 @@ function connect(cb){
   else if(t===topics().action&&isHost)hostAction(m)});
 }
 function myName(){const n=$('myName').value.trim();if(!n){alert('請先入你嘅名字');return null}localStorage.setItem('bombName',n);return n}
-function newPlayer(id,name,i){return{id,name,animal:i%4,x:60+i*45,y:450,vx:0,vy:0,faceDir:1,score:0,placed:0,finished:0,dead:false,trappedUntil:0,lastBubble:0,jumps:0,lastJumpSeq:0,lastAttackSeq:0}}
+function newPlayer(id,name,i){return{id,name,animal:i%4,x:60+i*45,y:450,vx:0,vy:0,faceDir:1,score:0,placed:0,finished:0,dead:false,trappedUntil:0,lastBubble:0,jumps:0,lastJumpSeq:0,lastAttackSeq:0,coyote:0,jumpBuffer:0,grounded:false}}
 $('createBtn').onclick=()=>{const n=myName();if(!n)return;isHost=true;
  code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
  state={phase:'lobby',hostId:myId,players:[newPlayer(myId,n,0)],items:[],bubbles:[],round:1,endsAt:null,toast:'',finishOrder:[]};
@@ -92,6 +94,10 @@ function hostAction(m){
   let name=m.name||'玩家';if(state.players.some(p=>p.name===name))name=name+'2';
   state.players.push(newPlayer(m.id,name,state.players.length));publishState();return}
  if(m.type==='input'){inputs[m.from]=m.input;return}
+ if(m.type==='undo'&&state.phase==='build'){
+  const idx=state.items.map((it,i)=>[it,i]).filter(([it])=>it.owner===m.from&&it.round===state.round).pop();
+  if(idx){state.items.splice(idx[1],1);
+   const p=state.players.find(x=>x.id===m.from);if(p&&p.placed>0)p.placed--;publishState()}return}
  if(m.type==='place'&&state.phase==='build'){
   const p=state.players.find(x=>x.id===m.from);if(!p||p.placed>=2)return;
   if(!ITEMS.some(i=>i.id===m.item))return;
@@ -99,7 +105,7 @@ function hostAction(m){
   if(state.items.some(i=>i.gx===gx&&i.gy===gy))return;
   if(gx===0&&gy>=5)return; // keep start clear
   if(gx>=10&&gy<=4)return; // keep goal clear
-  state.items.push({item:m.item,gx,gy,owner:m.from,born:Date.now(),lastBlow:0,exploded:false});
+  state.items.push({id:'i'+Date.now()+Math.random().toString(36).slice(2,5),item:m.item,gx,gy,owner:m.from,round:state.round,born:Date.now(),lastBlow:0,exploded:false});
   p.placed++;publishState()}
 }
 $('shareBtn').onclick=async()=>{const url=location.origin+location.pathname+'?room='+code;
@@ -127,6 +133,8 @@ $('hostBtn').onclick=()=>{if(!isHost)return;
 $('palette').innerHTML=ITEMS.map(i=>`<button class="itemBtn ${i.id===selItem?'sel':''}" data-item="${i.id}">${i.emo} ${i.name}</button>`).join('');
 document.querySelectorAll('.itemBtn').forEach(b=>b.onclick=()=>{selItem=b.dataset.item;
  document.querySelectorAll('.itemBtn').forEach(x=>x.classList.toggle('sel',x===b))});
+$('undoBtn').onclick=()=>{if(isHost)hostAction({type:'undo',from:myId});
+ else client.publish(topics().action,JSON.stringify({type:'undo',from:myId}),{qos:0})};
 $('cv').addEventListener('pointerdown',e=>{if(!state||state.phase!=='build')return;
  const r=$('cv').getBoundingClientRect();
  const gx=Math.floor((e.clientX-r.left)/r.width*12),gy=Math.floor((e.clientY-r.top)/r.height*7.5);
@@ -163,18 +171,27 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
  state.players.forEach(p=>{if(p.dead||p.finished)return;
   const inp=inputs[p.id]||{},trapped=now<p.trappedUntil;
   if(inp.jumpSeq!==p.lastJumpSeq){p.lastJumpSeq=inp.jumpSeq;
-   if(trapped)p.trappedUntil-=350;else if(p.jumps<2){p.vy=-13;p.jumps++}}
+   if(trapped)p.trappedUntil-=350;else p.jumpBuffer=now+160}
+  if(!trapped&&p.jumpBuffer>now&&(p.grounded||now-p.coyote<130||p.jumps<2)){
+   p.vy=p.grounded||now-p.coyote<130?-13.5:-12;p.jumps++;p.jumpBuffer=0;p.grounded=false}
   if(inp.attackSeq!==p.lastAttackSeq){p.lastAttackSeq=inp.attackSeq;
    if(trapped)p.trappedUntil-=350;
    else if(now-p.lastBubble>700){p.lastBubble=now;
     state.bubbles.push({x:p.x+p.faceDir*36,y:p.y-8,vx:p.faceDir*7,vy:-0.3,owner:p.id,born:now,trappedId:null})}}
   if(trapped){p.vy=-1.5;p.vx*=0.9;if(p.y<60)p.trappedUntil=now}
-  else{const speed=4.8;p.vx=(inp.left?-speed:0)+(inp.right?speed:0);
-   if(inp.left)p.faceDir=-1;if(inp.right)p.faceDir=1;p.vy=Math.min(p.vy+GRAV,16)}
+  else{const target=(inp.left?-5.6:0)+(inp.right?5.6:0);
+   const accel=p.grounded?0.55:0.35;
+   p.vx+=Math.max(-accel,Math.min(accel,target-p.vx));
+   if(!inp.left&&!inp.right&&p.grounded)p.vx*=0.72;
+   if(Math.abs(p.vx)<0.05)p.vx=0;
+   if(inp.left)p.faceDir=-1;if(inp.right)p.faceDir=1;
+   p.vy=Math.min(p.vy+GRAV*(p.vy<0?0.82:1.12),16)}
   p.x+=p.vx;p.y+=p.vy;p.x=Math.max(20,Math.min(W-20,p.x));
+  const wasGrounded=p.grounded;p.grounded=false;
   if(!trapped&&p.vy>=0)for(const pl of plats){
-   if(p.x>pl.x-16&&p.x<pl.x+pl.w+16&&p.y+24>=pl.y&&p.y+24<=pl.y+pl.h+16){
-    p.y=pl.y-24;p.vy=0;p.jumps=0;break}}
+   if(p.x>pl.x-16&&p.x<pl.x+pl.w+16&&p.y+24>=pl.y&&p.y+24<=pl.y+pl.h+18){
+    p.y=pl.y-24;p.vy=0;p.jumps=0;p.grounded=true;break}}
+  if(wasGrounded&&!p.grounded&&p.vy>0)p.coyote=now;
   // items interaction
   for(const it of state.items){const cx=it.gx*CELL+40,cy=it.gy*CELL+40;
    const d=Math.hypot(p.x-cx,p.y-cy);
@@ -206,10 +223,12 @@ setInterval(()=>{if(!isHost||!state)return;const now=Date.now();
   state.toast=`第 ${state.round} 回合完！`+(state.finishOrder.length
    ?' 到終點：'+state.finishOrder.map(id=>state.players.find(p=>p.id===id).name).join('、'):' 冇人到到終點！')}
  publishState();
-},50);
+},33);
 // drawing animals side profile
 function drawAnimal(ctx,p,now){const a=ANIMALS[p.animal],dir=p.faceDir;
- ctx.save();ctx.translate(p.x,p.y);ctx.scale(dir,1);
+ ctx.save();ctx.translate(p.x,p.y);
+ const tilt=p.grounded?Math.sin(now/90)*Math.abs(p.vx)*0.012:Math.max(-0.25,Math.min(0.35,p.vy*0.016));
+ ctx.rotate(dir*tilt);ctx.scale(dir*(1+Math.abs(p.vy)*0.004),1-Math.abs(p.vy)*0.003);
  const run=Math.abs(p.vx)>0.5&&p.vy===0,leg=run?Math.sin(now/70)*8:0;
  ctx.strokeStyle=a.accent;ctx.lineWidth=5;ctx.lineCap='round';
  // legs
@@ -252,9 +271,17 @@ function drawAnimal(ctx,p,now){const a=ANIMALS[p.animal],dir=p.faceDir;
 function draw(){const cv=$('cv'),ctx=cv.getContext('2d'),now=Date.now()+clockOffset;
  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7dd3fc');sky.addColorStop(1,'#dcfce7');
  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- ctx.font='44px serif';ctx.fillText('☀️',40,60);ctx.fillText('☁️',300,70);ctx.fillText('☁️',650,55);
+ ctx.font='44px serif';ctx.fillText('☀️',40,60);
+ ctx.font='40px serif';
+ [0,1,2].forEach(i=>{const cx=((now/90*(i+1)+i*360)%(W+160))-80;
+  ctx.fillText('☁️',cx,58+i*36)});
+ ctx.fillStyle='#94a3b866';
+ [[20,300,80],[120,250,64],[700,270,76],[800,320,64],[880,240,70]].forEach(([x,y,w])=>{
+  ctx.beginPath();ctx.roundRect(x,y,w,H-y,8);ctx.fill()});
+ ctx.fillStyle='#fde68acc';for(let i=0;i<36;i++)ctx.fillRect(30+(i*149)%900,270+(i*61)%210,5,7);
  ctx.fillStyle='#86efac';ctx.beginPath();ctx.ellipse(180,620,340,120,0,0,7);ctx.fill();
  ctx.beginPath();ctx.ellipse(820,630,380,130,0,0,7);ctx.fill();
+ ctx.font='26px serif';ctx.fillText('🌴',250,545);ctx.fillText('🌳',640,548);
  if(state&&state.phase==='build'){ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;
   for(let x=0;x<=W;x+=CELL){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
   for(let y=0;y<=H;y+=CELL){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}}
@@ -262,8 +289,13 @@ function draw(){const cv=$('cv'),ctx=cv.getContext('2d'),now=Date.now()+clockOff
  ctx.fillStyle='#0284c7';ctx.fillRect(0,560,W,40);
  ctx.fillStyle='#e0f2fe';ctx.font='18px serif';ctx.fillText('〰 〰 〰 〰 〰 〰 〰 〰 〰 〰 〰 〰',60,586);
  // platforms
- platforms().forEach(pl=>{ctx.fillStyle='#92400e';ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,pl.h,7);ctx.fill();
-  ctx.fillStyle='#22c55e';ctx.fillRect(pl.x,pl.y,pl.w,6)});
+ platforms().forEach(pl=>{ctx.fillStyle='rgba(0,0,0,0.18)';
+  ctx.beginPath();ctx.roundRect(pl.x+3,pl.y+5,pl.w,pl.h,8);ctx.fill();
+  const g=ctx.createLinearGradient(0,pl.y,0,pl.y+pl.h);
+  g.addColorStop(0,'#b45309');g.addColorStop(1,'#78350f');ctx.fillStyle=g;
+  ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,pl.h,8);ctx.fill();
+  ctx.fillStyle='#4ade80';ctx.beginPath();ctx.roundRect(pl.x,pl.y,pl.w,8,4);ctx.fill();
+  ctx.fillStyle='#22c55e';for(let x=pl.x+8;x<pl.x+pl.w-6;x+=22)ctx.fillRect(x,pl.y-3,3,5)});
  // goal
  ctx.strokeStyle='#78350f';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(GOAL.x,320);ctx.lineTo(GOAL.x,GOAL.y-40);ctx.stroke();
  ctx.fillStyle='#dc2626';ctx.beginPath();ctx.moveTo(GOAL.x,GOAL.y-40);ctx.lineTo(GOAL.x+52,GOAL.y-26);ctx.lineTo(GOAL.x,GOAL.y-12);ctx.fill();
@@ -291,8 +323,18 @@ function draw(){const cv=$('cv'),ctx=cv.getContext('2d'),now=Date.now()+clockOff
   ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.lineWidth=3;ctx.stroke();
   ctx.beginPath();ctx.arc(b.x-9,b.y-10,6,0,7);ctx.fillStyle='rgba(255,255,255,0.85)';ctx.fill()});
  state.players.forEach(p=>{if(p.dead){ctx.font='30px serif';ctx.fillText('💀',p.x-15,Math.min(p.y,540));return}
-  drawAnimal(ctx,p,now);
+  const dp=displayPos[p.id]||(displayPos[p.id]={x:p.x,y:p.y});
+  dp.x+=(p.x-dp.x)*0.45;dp.y+=(p.y-dp.y)*0.45;
+  if(Math.abs(p.x-dp.x)>160){dp.x=p.x;dp.y=p.y}
+  if(state.phase==='race'&&Math.abs(p.vx)>3&&p.grounded&&Math.random()<0.5)
+   particles.push({x:dp.x-p.faceDir*18,y:dp.y+22,vx:-p.faceDir*(1+Math.random()),vy:-Math.random()*1.4,life:22,r:3+Math.random()*4});
+  drawAnimal(ctx,{...p,x:dp.x,y:dp.y},now);
   if(p.finished){ctx.font='26px serif';ctx.fillText('🏆',p.x-13,p.y-58)}});
+ for(let i=particles.length-1;i>=0;i--){const pt=particles[i];
+  pt.x+=pt.vx;pt.y+=pt.vy;pt.life--;
+  if(pt.life<=0){particles.splice(i,1);continue}
+  ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,7);
+  ctx.fillStyle=`rgba(255,255,255,${pt.life/34})`;ctx.fill()}
  if(state.toast){ctx.font='bold 34px sans-serif';ctx.textAlign='center';
   ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=6;
   ctx.strokeText(state.toast,W/2,64);ctx.fillText(state.toast,W/2,64);ctx.textAlign='left'}}
@@ -309,6 +351,7 @@ function render(){if(!state)return;$('codeText').textContent=code;
  $('hud').innerHTML=`<span>第 ${state.round}/5 回合 ${phaseName} ⏱ ${left}</span>`
   +state.players.map(p=>`<span>${ANIMALS[p.animal].name} ${p.name} ${p.score}分${state.phase==='build'?`（已放${p.placed}/2）`:''}${p.dead?' 💀':''}${p.finished?' 🏆':''}</span>`).join('');
  $('palette').classList.toggle('hidden',state.phase!=='build');
+ $('undoBtn').classList.toggle('hidden',state.phase!=='build');
  $('controls').style.opacity=state.phase==='race'?'1':'0.35';
  const hb=$('hostBtn');
  if(isHost&&(state.phase==='build'||state.phase==='roundEnd'||state.phase==='finished')){
@@ -319,4 +362,5 @@ function render(){if(!state)return;$('codeText').textContent=code;
  }else hb.classList.add('hidden');
  draw()}
 setInterval(()=>{if(state&&state.phase!=='lobby')render()},500);
+(function loop(){if(state&&state.phase!=='lobby')draw();requestAnimationFrame(loop)})();
 </script></body></html>
