@@ -38,7 +38,7 @@ small{color:#567}
 
 <div class="card" id="lobby" style="display:none">
 <h2>房間 <span id="roomCode"></span></h2><div id="players"></div>
-<p id="lobbyMsg"></p><button id="startBtn" style="display:none">開始遊戲</button> <button class="alt" id="botBtn" style="display:none">🤖 加知心 AI 補位</button> <button class="ghost" id="bot6Btn" style="display:none">補滿 6 人</button>
+<p>我想做：<select id="rolePick"><option value="">隨機抽</option><option value="cat">🐱 貓</option><option value="owner">💛 主人</option><option value="villain">😈 壞人</option></select></p><p id="lobbyMsg"></p><button id="startBtn" style="display:none">開始遊戲</button> <button class="alt" id="botBtn" style="display:none">🤖 加知心 AI 補位</button> <button class="ghost" id="bot6Btn" style="display:none">補滿 6 人</button>
 <button class="ghost" id="copyBtn">複製邀請連結</button></div>
 
 <div class="card" id="game" style="display:none">
@@ -89,14 +89,14 @@ function connect(cb){if(typeof mqtt==='undefined'){$('homeMsg').textContent='載
 const pub=(kind,obj)=>client&&client.publish('zhixin-cat/'+room+'/'+kind,JSON.stringify(obj));
 function newState(){return{phase:'lobby',round:0,players:[],log:[],moves:{},winner:null,home:null,revealed:{}}}
 function hostJoin(d){if(!state||state.phase!=='lobby')return;
- if(!state.players.find(p=>p.id===d.id))state.players.push({id:d.id,name:d.name});
+ const ex=state.players.find(p=>p.id===d.id);if(!ex)state.players.push({id:d.id,name:d.name,pick:d.pick});else if(d.pick!==undefined)ex.pick=d.pick;
  broadcast()}
 function broadcast(){pub('state',state);render()}
 $('createBtn').onclick=()=>{myName=$('name').value.trim()||'主持';room=Math.random().toString(36).slice(2,8).toUpperCase();
- isHost=true;state=newState();state.players.push({id:myId,name:myName});connect(()=>broadcast());showLobby()};
+ isHost=true;state=newState();state.players.push({id:myId,name:myName,pick:$('rolePick').value});connect(()=>broadcast());showLobby()};
 $('joinBtn').onclick=()=>{myName=$('name').value.trim()||'玩家';room=$('code').value.trim().toUpperCase();
  if(room.length<4){$('homeMsg').textContent='請輸入房間碼';return}
- connect(()=>{pub('join',{id:myId,name:myName});setInterval(()=>{if(!state)pub('join',{id:myId,name:myName})},2000)});showLobby()};
+ connect(()=>{pub('join',{id:myId,name:myName,pick:$('rolePick').value});setInterval(()=>{if(!state)pub('join',{id:myId,name:myName,pick:$('rolePick').value})},2000)});showLobby()};
 function showLobby(){$('home').style.display='none';$('lobby').style.display='block';$('roomCode').textContent=room;
  $('startBtn').style.display=isHost?'inline-block':'none';$('botBtn').style.display=isHost?'inline-block':'none';$('bot6Btn').style.display=isHost?'inline-block':'none'}
 $('copyBtn').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#'+room);
@@ -104,12 +104,24 @@ $('copyBtn').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(loc
 if(location.hash.length>4)$('code').value=location.hash.slice(1);
 $('startBtn').onclick=()=>{if(!isHost)return;const ps=state.players;
  if(ps.length<3){$('lobbyMsg').textContent='至少 3 人先開到（正式版 6 人起）';return}
- const shuffled=[...ps].sort(()=>Math.random()-0.5);
  const catCount=ps.length>=10?3:ps.length>=8?2:1;
+ const shuffled=[...ps].sort(()=>Math.random()-0.5);
+ const slots=['owner',...Array(catCount).fill('cat'),...Array(ps.length-1-catCount).fill('villain')];
+ const assigned={};
+ for(const role of ['owner','cat','villain']){
+   const want=shuffled.filter(p=>p.pick===role&&!assigned[p.id]);
+   const n=slots.filter(s=>s===role).length;
+   want.slice(0,n).forEach(p=>assigned[p.id]=role)}
+ const rest=slots.filter(s=>Object.values(assigned).filter(r=>r===s).length<slots.filter(x=>x===s).length);
+ // build remaining slot list correctly
+ const counts={owner:1,cat:catCount,villain:ps.length-1-catCount};
+ Object.values(assigned).forEach(r=>counts[r]--);
+ const remain=[];for(const r in counts)for(let k=0;k<counts[r];k++)remain.push(r);
+ shuffled.filter(p=>!assigned[p.id]).forEach((p,i)=>assigned[p.id]=remain[i]);
  const profs=[...PROFS].sort(()=>Math.random()-0.5);
  state.home=Math.floor(Math.random()*NODES.length);
  shuffled.forEach((p,i)=>{const orig=state.players.find(x=>x.id===p.id);
-  orig.role=i===0?'owner':i<=catCount?'cat':'villain';
+  orig.role=assigned[orig.id];
   orig.prof=orig.role==='villain'?profs[i%profs.length]:null;
   orig.pos=Math.floor(Math.random()*NODES.length);
   orig.tickets=3;orig.caught=0;orig.safe=false;orig.dead=false;orig.trail=[orig.pos]});
