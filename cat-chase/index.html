@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="zh-HK"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>捉貓大戰・香港地圖</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"PingFang HK","Microsoft JhengHei",sans-serif;background:#0f2a3a;color:#123}
+#app{max-width:1100px;margin:0 auto;padding:10px}
+.card{background:#fff8ec;border-radius:18px;padding:16px;box-shadow:0 4px 20px rgba(0,0,0,.25);margin-bottom:10px}
+h1{margin:4px 0;font-size:30px}button{border:0;border-radius:12px;padding:12px 16px;font-size:17px;background:#e4572e;color:#fff;cursor:pointer}
+button.alt{background:#2a9d8f}button.ghost{background:#e9e2d0;color:#123}
+input{padding:12px;border-radius:12px;border:2px solid #ddd;font-size:17px;width:100%;margin:6px 0}
+#map{width:100%;height:62vh;background:linear-gradient(#bfe3ee,#9fd0e4);border-radius:16px;touch-action:manipulation}
+.node{cursor:pointer}.node circle{fill:#fff;stroke:#e4572e;stroke-width:2}
+.node.reach circle{fill:#ffe29a;stroke:#e4572e;stroke-width:4}
+.node text{font-size:11px;text-anchor:middle;fill:#234;font-weight:600}
+.edge{stroke:rgba(255,255,255,.75);stroke-width:2}
+.mtr{stroke:#d33;stroke-width:3;stroke-dasharray:6 4}
+#log{max-height:150px;overflow:auto;font-size:14px;line-height:1.5}
+.pill{display:inline-block;background:#ffe29a;border-radius:999px;padding:3px 10px;margin:2px;font-size:14px}
+#role{font-size:20px;font-weight:800}
+small{color:#567}
+</style></head><body><div id="app">
+<div class="card" id="home">
+<h1>🐱 捉貓大戰</h1>
+<p>壞人捉走咗寵物貓，貓逃走想返屋企。主人同貓同一隊但互相唔知位置；壞人各自為政，邊個捉到貓邊個贏。</p>
+<p><small>6 人 1 貓・8 人 2 貓・10 人 3 貓（3–5 人試玩 1 貓）｜18 回合｜地圖只顯示地標節點</small></p>
+<input id="name" placeholder="你個名" maxlength="12">
+<button id="createBtn">開房做主持</button>
+<input id="code" placeholder="房間碼（加入用）" maxlength="6" style="text-transform:uppercase">
+<button class="alt" id="joinBtn">加入房間</button>
+<p id="homeMsg"></p>
+<details><summary>規則同職業</summary><p>
+貓：每回合行 2 步，無票限制；搭港鐵／渡輪會現身；每 5 回合聞到屋企方向，第 12 回合起每回合更新。<br>
+主人：知屋企位置，半徑 1 見到貓；可以叫貓俾方向，但暴露自己位置；搵到貓即安全。<br>
+壞人：每回合行 1 步（外賣仔 2 步、僵屍隔回合跳），港鐵／渡輪票每人 3 張。職業技能自動觸發，情報只俾自己知，唔共享。<br>
+勝負：過半數貓返屋企／俾主人搵到，貓隊贏；過半數貓俾捉，壞人贏；18 回合未分勝負和局。捉貓最多嘅壞人係大贏家。
+</p></details></div>
+
+<div class="card" id="lobby" style="display:none">
+<h2>房間 <span id="roomCode"></span></h2><div id="players"></div>
+<p id="lobbyMsg"></p><button id="startBtn" style="display:none">開始遊戲</button>
+<button class="ghost" id="copyBtn">複製邀請連結</button></div>
+
+<div class="card" id="game" style="display:none">
+<div id="role"></div><div id="status"></div>
+<svg id="map" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
+<p><small>撳黃色節點移動。紅虛線＝港鐵／渡輪（貓搭會現身；壞人用票）。</small></p>
+<button class="alt" id="callBtn" style="display:none">📣 叫貓（俾方向，暴露自己）</button>
+<button class="ghost" id="stayBtn">留喺原地</button>
+<h3>情報</h3><div id="log"></div></div>
+</div>
+<script>
+const NODES=[["天壇大佛", 113.905, 22.254, "🏯"], ["昂坪", 113.918, 22.256, "🚠"], ["機場", 113.914, 22.308, "✈️"], ["東涌", 113.941, 22.289, "🚇"], ["迪士尼", 114.041, 22.313, "🏰"], ["青衣", 114.105, 22.358, "🚇"], ["荃灣", 114.113, 22.371, "🚇"], ["葵芳", 114.127, 22.363, "🚇"], ["屯門", 113.977, 22.395, "🚇"], ["元朗", 114.035, 22.446, "🚇"], ["天水圍", 114.002, 22.456, "🚇"], ["上水", 114.128, 22.501, "🚇"], ["粉嶺", 114.14, 22.492, "🚇"], ["大埔墟", 114.17, 22.445, "🚇"], ["大埔海濱", 114.19, 22.452, "🌊"], ["馬鞍山", 114.231, 22.425, "🚇"], ["沙田", 114.189, 22.382, "🚇"], ["車公廟", 114.185, 22.374, "⛩️"], ["大圍", 114.178, 22.373, "🚇"], ["獅子山", 114.187, 22.352, "🦁"], ["西貢碼頭", 114.272, 22.382, "⛵"], ["將軍澳", 114.26, 22.308, "🚇"], ["清水灣", 114.295, 22.295, "🏖️"], ["觀塘", 114.226, 22.313, "🚇"], ["黃大仙祠", 114.193, 22.342, "⛩️"], ["九龍城", 114.191, 22.328, "🏯"], ["啟德", 114.2, 22.31, "🚇"], ["旺角", 114.169, 22.319, "🚇"], ["深水埗", 114.162, 22.331, "🚇"], ["尖沙咀鐘樓", 114.169, 22.294, "🕰️"], ["紅磡", 114.182, 22.303, "🚇"], ["西九龍", 114.161, 22.304, "🚄"], ["中環摩天輪", 114.162, 22.286, "🎡"], ["國際金融中心", 114.158, 22.285, "🏙️"], ["太平山頂", 114.145, 22.271, "🚠"], ["灣仔", 114.173, 22.277, "🚇"], ["銅鑼灣", 114.184, 22.28, "🚇"], ["北角", 114.2, 22.291, "🚇"], ["筲箕灣", 114.229, 22.279, "🚇"], ["赤柱", 114.21, 22.219, "🏖️"], ["香港仔", 114.155, 22.248, "⛵"], ["海洋公園", 114.174, 22.247, "🐼"], ["長洲", 114.028, 22.208, "⛴️"], ["坪洲", 114.039, 22.285, "⛴️"], ["南丫島", 114.115, 22.205, "⛴️"], ["愉景灣", 114.01, 22.295, "⛴️"], ["大澳", 113.863, 22.252, "🎣"], ["梅窩", 113.997, 22.265, "⛴️"], ["錦田", 114.065, 22.449, "🌾"], ["流浮山", 113.983, 22.47, "🦪"], ["沙頭角", 114.22, 22.548, "🌅"], ["大美督", 114.235, 22.475, "🚴"], ["西灣河", 114.222, 22.283, "🚇"], ["太古", 114.216, 22.286, "🚇"], ["金鐘", 114.165, 22.279, "🚇"], ["佐敦", 114.171, 22.305, "🚇"], ["油麻地", 114.17, 22.313, "🚇"], ["太子", 114.169, 22.325, "🚇"], ["樂富", 114.187, 22.338, "🚇"], ["鑽石山", 114.202, 22.34, "🚇"], ["牛頭角", 114.219, 22.321, "🚇"], ["油塘", 114.238, 22.298, "🚇"], ["調景嶺", 114.252, 22.304, "🚇"], ["寶琳", 114.258, 22.322, "🚇"], ["火炭", 114.196, 22.395, "🚇"], ["大學站", 114.211, 22.413, "🚇"], ["錦上路", 114.065, 22.434, "🚇"], ["荃灣西", 114.11, 22.368, "🚇"], ["美孚", 114.138, 22.338, "🚇"], ["長沙灣", 114.155, 22.335, "🚇"], ["石硤尾", 114.168, 22.332, "🚇"], ["何文田", 114.183, 22.309, "🚇"]];
+const PROFS=[["算命佬","🔮"],["外賣仔","🛵"],["偵探","🕵️"],["黑客","💻"],["看更","🧹"],["地盤佬","🏗️"],["小食店老闆","🍢"],["警察","👮"],["道士","🧧"],["僵屍","🧟"],["鬼","👻"],["妖怪","🦊"],["和尚","🧘"],["設計師","✏️"]];
+const $=id=>document.getElementById(id);
+const myId=Math.random().toString(36).slice(2,9);
+let client=null,room='',isHost=false,state=null,myName='';
+const minLon=113.83,maxLon=114.32,minLat=22.17,maxLat=22.57;
+const X=lon=>40+(lon-minLon)/(maxLon-minLon)*920, Y=lat=>30+(maxLat-lat)/(maxLat-minLat)*560;
+// edges: nearest neighbours + mtr/ferry links
+const EDGES=[];const adj=NODES.map(()=>new Set());
+function dist(a,b){return Math.hypot(a[1]-b[1],(a[2]-b[2])*1.1)}
+NODES.forEach((n,i)=>{const near=NODES.map((m,j)=>[dist(n,m),j]).filter(x=>x[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,3);
+ near.forEach(([d,j])=>{if(!adj[i].has(j)){adj[i].add(j);adj[j].add(i);EDGES.push([i,j,'walk'])}})});
+const MTR=[["屯門","元朗"],["元朗","錦上路"],["錦上路","荃灣西"],["荃灣西","美孚"],["美孚","南昌"],["荃灣","葵芳"],["葵芳","美孚"],["美孚","長沙灣"],["長沙灣","深水埗"],["深水埗","太子"],["太子","旺角"],["旺角","油麻地"],["油麻地","佐敦"],["佐敦","尖沙咀鐘樓"],["尖沙咀鐘樓","中環摩天輪"],["中環摩天輪","金鐘"],["金鐘","灣仔"],["灣仔","銅鑼灣"],["銅鑼灣","北角"],["北角","太古"],["太古","西灣河"],["西灣河","筲箕灣"],["金鐘","海洋公園"],["上水","粉嶺"],["粉嶺","大埔墟"],["大埔墟","大學站"],["大學站","火炭"],["火炭","沙田"],["沙田","大圍"],["大圍","鑽石山"],["鑽石山","黃大仙祠"],["黃大仙祠","樂富"],["樂富","九龍城"],["九龍城","何文田"],["何文田","紅磡"],["紅磡","尖沙咀鐘樓"],["鑽石山","牛頭角"],["牛頭角","觀塘"],["觀塘","油塘"],["油塘","調景嶺"],["調景嶺","將軍澳"],["將軍澳","寶琳"],["東涌","青衣"],["青衣","荃灣"],["機場","東涌"],["迪士尼","東涌"],["馬鞍山","大圍"]];
+const idx=n=>NODES.findIndex(x=>x[0]===n);
+MTR.forEach(([a,b])=>{const i=idx(a),j=idx(b);if(i>=0&&j>=0&&!adj[i].has(j)){adj[i].add(j);adj[j].add(i);EDGES.push([i,j,'mtr'])}});
+const FERRY=[["中環摩天輪","長洲"],["中環摩天輪","坪洲"],["中環摩天輪","南丫島"],["中環摩天輪","愉景灣"],["梅窩","長洲"],["愉景灣","梅窩"],["尖沙咀鐘樓","中環摩天輪"]];
+FERRY.forEach(([a,b])=>{const i=idx(a),j=idx(b);if(i>=0&&j>=0){adj[i].add(j);adj[j].add(i);EDGES.push([i,j,'ferry'])}});
+const edgeType=(i,j)=>{const e=EDGES.find(e=>(e[0]===i&&e[1]===j)||(e[0]===j&&e[1]===i));return e?e[2]:'walk'};
+function reachable(from,steps){const seen=new Map([[from,0]]);let frontier=[from];
+ for(let s=1;s<=steps;s++){const next=[];frontier.forEach(i=>adj[i].forEach(j=>{if(!seen.has(j)){seen.set(j,s);next.push(j)}}));frontier=next}
+ return seen}
+function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2];
+ if(Math.abs(dx)>Math.abs(dy)*1.4)return dx>0?'東':'西';if(Math.abs(dy)>Math.abs(dx)*1.4)return dy>0?'北':'南';
+ return (dy>0?'東北':'東南').replace('東',dx>0?'東':'西')}
+function connect(cb){if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請重新整理。';return}
+ client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'cat-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
+ client.on('connect',()=>{client.subscribe('zhixin-cat/'+room+'/#');cb&&cb()});
+ client.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}
+  if(t.endsWith('/join')&&isHost)hostJoin(d);
+  if(t.endsWith('/move')&&isHost)hostMove(d);
+  if(t.endsWith('/call')&&isHost)hostCall(d);
+  if(t.endsWith('/state')){state=d;render()}})}
+const pub=(kind,obj)=>client&&client.publish('zhixin-cat/'+room+'/'+kind,JSON.stringify(obj));
+function newState(){return{phase:'lobby',round:0,players:[],log:[],moves:{},winner:null,home:null,revealed:{}}}
+function hostJoin(d){if(!state||state.phase!=='lobby')return;
+ if(!state.players.find(p=>p.id===d.id))state.players.push({id:d.id,name:d.name});
+ broadcast()}
+function broadcast(){pub('state',state);render()}
+$('createBtn').onclick=()=>{myName=$('name').value.trim()||'主持';room=Math.random().toString(36).slice(2,8).toUpperCase();
+ isHost=true;state=newState();state.players.push({id:myId,name:myName});connect(()=>broadcast());showLobby()};
+$('joinBtn').onclick=()=>{myName=$('name').value.trim()||'玩家';room=$('code').value.trim().toUpperCase();
+ if(room.length<4){$('homeMsg').textContent='請輸入房間碼';return}
+ connect(()=>{pub('join',{id:myId,name:myName});setInterval(()=>{if(!state)pub('join',{id:myId,name:myName})},2000)});showLobby()};
+function showLobby(){$('home').style.display='none';$('lobby').style.display='block';$('roomCode').textContent=room;
+ $('startBtn').style.display=isHost?'inline-block':'none'}
+$('copyBtn').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#'+room);
+ $('lobbyMsg').textContent='連結已複製，房間碼 '+room};
+if(location.hash.length>4)$('code').value=location.hash.slice(1);
+$('startBtn').onclick=()=>{if(!isHost)return;const ps=state.players;
+ if(ps.length<3){$('lobbyMsg').textContent='至少 3 人先開到（正式版 6 人起）';return}
+ const shuffled=[...ps].sort(()=>Math.random()-0.5);
+ const catCount=ps.length>=10?3:ps.length>=8?2:1;
+ const profs=[...PROFS].sort(()=>Math.random()-0.5);
+ state.home=Math.floor(Math.random()*NODES.length);
+ shuffled.forEach((p,i)=>{const orig=state.players.find(x=>x.id===p.id);
+  orig.role=i===0?'owner':i<=catCount?'cat':'villain';
+  orig.prof=orig.role==='villain'?profs[i%profs.length]:null;
+  orig.pos=Math.floor(Math.random()*NODES.length);
+  orig.tickets=3;orig.caught=0;orig.safe=false;orig.dead=false;orig.trail=[orig.pos]});
+ state.phase='play';state.round=1;state.moves={};state.revealed={};
+ state.log=['遊戲開始！'+catCount+' 隻貓要返屋企，壞人各自捉貓。'];
+ broadcast()};
+function me(){return state&&state.players.find(p=>p.id===myId)}
+function stepsFor(p){if(p.role==='cat')return 2;if(p.prof&&p.prof[0]==='外賣仔')return 2;
+ if(p.prof&&p.prof[0]==='僵屍')return state.round%2===0?3:0;return 1}
+function submitMove(to){const p=me();if(!p||state.phase!=='play')return;
+ if(isHost)hostMove({id:myId,to});else pub('move',{id:myId,to});
+ $('status').textContent='已提交移動，等其他人…'}
+$('stayBtn').onclick=()=>{const p=me();if(p)submitMove(p.pos)};
+$('callBtn').onclick=()=>{if(isHost)hostCall({id:myId});else pub('call',{id:myId})};
+function hostCall(d){const owner=state.players.find(p=>p.id===d.id&&p.role==='owner');if(!owner)return;
+ state.players.filter(p=>p.role==='cat'&&!p.safe&&!p.dead).forEach(c=>{
+  (c.private=c.private||[]).push('📣 主人叫你：屋企喺你嘅'+dirName(c.pos,state.home)+'方！')});
+ state.players.filter(p=>p.role==='villain').forEach(v=>{
+  (v.private=v.private||[]).push('📣 主人叫貓，佢喺'+NODES[owner.pos][0]+'附近！')});
+ state.log.push('主人叫咗貓，位置暴露咗。');broadcast()}
+function hostMove(d){if(state.phase!=='play')return;const p=state.players.find(x=>x.id===d.id);if(!p||p.safe||p.dead)return;
+ const reach=reachable(p.pos,stepsFor(p));if(!reach.has(d.to))return;
+ // ticket check for villains on mtr/ferry path (simplified: destination edge type from any neighbour)
+ state.moves[d.id]=d.to;
+ const alive=state.players.filter(x=>!x.safe&&!x.dead);
+ if(alive.every(x=>state.moves[x.id]!==undefined))resolveRound();else broadcast()}
+function resolveRound(){const notes=[];
+ state.players.forEach(p=>{const to=state.moves[p.id];if(to===undefined)return;
+  const usedTransport=[...adj[p.pos]].some(j=>j===to&&edgeType(p.pos,j)!=='walk')||reachable(p.pos,2).has(to)&&p.role==='cat'&&to!==p.pos;
+  if(p.role==='villain'&&usedTransport&&to!==p.pos){if(p.tickets>0)p.tickets--;else{notes.push(p.name+' 無票，搭唔到車');return}}
+  p.pos=to;p.trail.push(to);
+  if(p.role==='cat'&&usedTransport&&to!==p.pos){state.revealed[p.id]=state.round;
+   notes.push('🚇 有貓搭咗交通工具，喺'+NODES[to][0]+'現身！')}});
+ // owner rescue radius1
+ const owner=state.players.find(p=>p.role==='owner');
+ state.players.filter(p=>p.role==='cat'&&!p.safe&&!p.dead).forEach(c=>{
+  if(c.pos===state.home){c.safe=true;notes.push('🏠 一隻貓返到屋企！')}
+  else if(owner&&(c.pos===owner.pos||adj[owner.pos].has(c.pos))){c.safe=true;notes.push('💛 主人搵到一隻貓，安全啦！')}});
+ // capture
+ state.players.filter(p=>p.role==='villain').forEach(v=>{
+  state.players.filter(c=>c.role==='cat'&&!c.safe&&!c.dead&&c.pos===v.pos).forEach(c=>{
+   c.dead=true;v.caught++;notes.push('😿 '+v.name+'（'+v.prof[0]+'）喺'+NODES[c.pos][0]+'捉到一隻貓！')})});
+ // skills / hints
+ state.players.forEach(p=>{p.private=p.private||[];
+  const cats=state.players.filter(c=>c.role==='cat'&&!c.safe&&!c.dead);
+  if(p.role==='cat'&&(state.round%5===0||state.round>=12))
+   p.private.push('👃 聞到屋企喺'+dirName(p.pos,state.home)+'方'+(adj[p.pos].has(state.home)||p.pos===state.home?'，就喺附近！':''));
+  if(p.role==='villain'&&cats.length){const c=cats[0];
+   if(p.prof[0]==='算命佬'&&state.round%3===0)p.private.push(dist(NODES[p.pos],NODES[c.pos])<0.03?'🔮 太近，算唔出…':'🔮 貓喺你嘅'+dirName(p.pos,c.pos)+'方');
+   if(p.prof[0]==='偵探'&&c.trail.includes(p.pos))p.private.push('🕵️ 貓嚟過呢度，之後去咗'+c.trail.slice(-5).map(i=>NODES[i][0]).join('→'));
+   if(p.prof[0]==='黑客'&&state.revealed[c.id]===state.round)p.private.push('💻 CCTV 影到貓喺'+NODES[c.pos][0]);
+   if(p.prof[0]==='看更'&&c.trail.some(t=>p.trail.includes(t)))p.private.push('🧹 有貓行經你走過嘅路！');
+   if(p.prof[0]==='小食店老闆'&&state.round%5===0)p.private.push('🍢 你放咗食物，貓喺'+dirName(p.pos,c.pos)+'方聞到香味');
+   if(p.prof[0]==='道士'&&dist(NODES[p.pos],NODES[c.pos])<0.035)p.private.push('🧧 符陣有反應，貓就喺附近！');
+   if(p.prof[0]==='警察'&&state.round%4===0)p.private.push('👮 查到情報：貓最近喺'+NODES[c.trail[c.trail.length-2]??c.pos][0]+'一帶')}});
+ state.log.push('— 第 '+state.round+' 回合 —',...notes);
+ const cats=state.players.filter(p=>p.role==='cat');
+ const safe=cats.filter(c=>c.safe).length,caught=cats.filter(c=>c.dead).length;
+ if(safe>cats.length/2)state.winner='🐱 貓隊贏！過半數貓安全返屋企。';
+ else if(caught>cats.length/2){const best=[...state.players].sort((a,b)=>(b.caught||0)-(a.caught||0))[0];
+  state.winner='😈 壞人贏！大贏家係 '+best.name+'，捉咗 '+best.caught+' 隻貓。'}
+ else if(state.round>=18)state.winner='🤝 18 回合到，和局。';
+ if(state.winner){state.phase='end';state.log.push(state.winner)}
+ else{state.round++;state.moves={}}
+ broadcast()}
+function render(){if(!state)return;
+ $('players').innerHTML=state.players.map(p=>'<span class="pill">'+p.name+'</span>').join('');
+ $('lobbyMsg').textContent=isHost?'等齊人就開始（正式 6/8/10 人）':'等主持開始…';
+ if(state.phase==='lobby')return;
+ $('lobby').style.display='none';$('game').style.display='block';
+ const p=me();if(!p)return;
+ $('role').textContent=p.role==='cat'?'🐱 你係貓':p.role==='owner'?'🏠 你係主人':'😈 你係壞人・'+p.prof[1]+p.prof[0];
+ $('status').innerHTML='第 '+state.round+' / 18 回合｜你喺 <b>'+NODES[p.pos][0]+'</b>'+
+  (p.role==='villain'?'｜交通票 '+p.tickets:'')+(p.safe?'｜✅ 已安全':p.dead?'｜😿 已被捉':'')+
+  (state.winner?'<br><b>'+state.winner+'</b>':'<br>撳黃色節點移動（'+stepsFor(p)+' 步）');
+ $('callBtn').style.display=p.role==='owner'&&state.phase==='play'?'inline-block':'none';
+ drawMap(p);
+ const priv=(p.private||[]).slice(-6);
+ $('log').innerHTML=[...priv.map(x=>'<div>'+x+'</div>'),...state.log.slice(-14).map(x=>'<div>'+x+'</div>')].join('')}
+function drawMap(p){const svg=$('map');const reach=state.phase==='play'&&!p.safe&&!p.dead?reachable(p.pos,stepsFor(p)):new Map();
+ let h='';
+ EDGES.forEach(([i,j,t])=>{h+='<line class="edge '+(t!=='walk'?'mtr':'')+'" x1="'+X(NODES[i][1])+'" y1="'+Y(NODES[i][2])+'" x2="'+X(NODES[j][1])+'" y2="'+Y(NODES[j][2])+'"/>'});
+ NODES.forEach((n,i)=>{const isReach=reach.has(i)&&i!==p.pos;
+  h+='<g class="node '+(isReach?'reach':'')+'" data-i="'+i+'"><circle cx="'+X(n[1])+'" cy="'+Y(n[2])+'" r="'+(isReach?13:9)+'"/>'+
+  '<text x="'+X(n[1])+'" y="'+(Y(n[2])-13)+'">'+n[3]+n[0]+'</text></g>'});
+ // visible players: self, owner sees cats radius1, revealed cats, home for owner
+ if(p.role==='owner')h+='<text x="'+X(NODES[state.home][1])+'" y="'+(Y(NODES[state.home][2])+24)+'" font-size="24" text-anchor="middle">🏠</text>';
+ state.players.forEach(q=>{let show=q.id===myId;
+  if(q.role==='cat'&&state.revealed[q.id]===state.round)show=true;
+  if(p.role==='owner'&&q.role==='cat'&&(q.pos===p.pos||adj[p.pos].has(q.pos)))show=true;
+  if(show&&!q.safe&&!q.dead)h+='<text x="'+X(NODES[q.pos][1])+'" y="'+(Y(NODES[q.pos][2])+7)+'" font-size="22" text-anchor="middle">'+
+   (q.role==='cat'?'🐱':q.role==='owner'?'🧑':'😈')+'</text>'});
+ svg.innerHTML=h;
+ svg.querySelectorAll('.node.reach').forEach(g=>g.onclick=()=>submitMove(+g.dataset.i))}
+</script></body></html>
