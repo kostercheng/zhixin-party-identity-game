@@ -38,7 +38,7 @@ small{color:#567}
 
 <div class="card" id="lobby" style="display:none">
 <h2>房間 <span id="roomCode"></span></h2><div id="players"></div>
-<p id="lobbyMsg"></p><button id="startBtn" style="display:none">開始遊戲</button>
+<p id="lobbyMsg"></p><button id="startBtn" style="display:none">開始遊戲</button> <button class="alt" id="botBtn" style="display:none">🤖 加知心 AI 補位</button> <button class="ghost" id="bot6Btn" style="display:none">補滿 6 人</button>
 <button class="ghost" id="copyBtn">複製邀請連結</button></div>
 
 <div class="card" id="game" style="display:none">
@@ -98,7 +98,7 @@ $('joinBtn').onclick=()=>{myName=$('name').value.trim()||'玩家';room=$('code')
  if(room.length<4){$('homeMsg').textContent='請輸入房間碼';return}
  connect(()=>{pub('join',{id:myId,name:myName});setInterval(()=>{if(!state)pub('join',{id:myId,name:myName})},2000)});showLobby()};
 function showLobby(){$('home').style.display='none';$('lobby').style.display='block';$('roomCode').textContent=room;
- $('startBtn').style.display=isHost?'inline-block':'none'}
+ $('startBtn').style.display=isHost?'inline-block':'none';$('botBtn').style.display=isHost?'inline-block':'none';$('bot6Btn').style.display=isHost?'inline-block':'none'}
 $('copyBtn').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#'+room);
  $('lobbyMsg').textContent='連結已複製，房間碼 '+room};
 if(location.hash.length>4)$('code').value=location.hash.slice(1);
@@ -115,7 +115,7 @@ $('startBtn').onclick=()=>{if(!isHost)return;const ps=state.players;
   orig.tickets=3;orig.caught=0;orig.safe=false;orig.dead=false;orig.trail=[orig.pos]});
  state.phase='play';state.round=1;state.moves={};state.revealed={};
  state.log=['遊戲開始！'+catCount+' 隻貓要返屋企，壞人各自捉貓。'];
- broadcast()};
+ broadcast();botsAct();broadcast()};
 function me(){return state&&state.players.find(p=>p.id===myId)}
 function stepsFor(p){if(p.role==='cat')return 2;if(p.prof&&p.prof[0]==='外賣仔')return 2;
  if(p.prof&&p.prof[0]==='僵屍')return state.round%2===0?3:0;return 1}
@@ -128,12 +128,45 @@ function hostCall(d){const owner=state.players.find(p=>p.id===d.id&&p.role==='ow
  state.players.filter(p=>p.role==='cat'&&!p.safe&&!p.dead).forEach(c=>{
   (c.private=c.private||[]).push('📣 主人叫你：屋企喺你嘅'+dirName(c.pos,state.home)+'方！')});
  state.log.push('主人叫咗貓。');broadcast()}
+
+const BOT_NAMES=['知心AI·阿貓','知心AI·阿狗','知心AI·小雀','知心AI·阿魚','知心AI·小熊','知心AI·阿兔','知心AI·小豬','知心AI·阿雞','知心AI·小鴨'];
+function addBot(){if(!isHost||state.phase!=='lobby'||state.players.length>=10)return;
+ const n=state.players.filter(p=>p.bot).length;
+ state.players.push({id:'bot'+Date.now()+n,name:BOT_NAMES[n%BOT_NAMES.length],bot:true});broadcast()}
+$('botBtn').onclick=addBot;
+$('bot6Btn').onclick=()=>{while(state.players.length<6)addBot()};
+function bfsDist(src){const d=new Map([[src,0]]);let q=[src];
+ while(q.length){const next=[];for(const x of q)for(const y of adj[x])if(!d.has(y)){d.set(y,d.get(x)+1);next.push(y)}q=next}return d}
+function botMove(p){const reach=[...reachable(p.pos,stepsFor(p)).keys()];
+ if(!reach.length)return p.pos;
+ let target=null;
+ if(p.role==='cat')target=state.round>=3?state.home:null;
+ else if(p.role==='owner')target=state.home;
+ else{const cats=state.players.filter(c=>c.role==='cat'&&!c.safe&&!c.dead);
+  // villain bot: chase only with intel (revealed or nearby or 35% skill), else patrol
+  const known=cats.filter(c=>state.revealed[c.id]>=state.round-1||dist(NODES[p.pos],NODES[c.pos])<0.04);
+  if(known.length)target=known[0].pos;
+  else if(cats.length&&Math.random()<0.35)target=cats[0].pos;}
+ if(target===null||target===undefined)return reach[Math.floor(Math.random()*reach.length)];
+ const d=bfsDist(target);
+ reach.sort((a,b)=>(d.get(a)??999)-(d.get(b)??999));
+ // cats avoid villains
+ if(p.role==='cat'){const vs=state.players.filter(x=>x.role==='villain').map(x=>x.pos);
+  const safe=reach.filter(r=>!vs.includes(r));if(safe.length)return safe[0]}
+ return reach[0]}
+function botsAct(){if(!isHost||state.phase!=='play')return;
+ const ob=state.players.find(p=>p.bot&&p.role==='owner');if(ob&&Math.random()<0.5)hostCall({id:ob.id});
+ state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
+  .forEach(p=>{state.moves[p.id]=botMove(p)});
+ const alive=state.players.filter(x=>!x.safe&&!x.dead);
+ if(alive.length&&alive.every(x=>state.moves[x.id]!==undefined))resolveRound()}
+
 function hostMove(d){if(state.phase!=='play')return;const p=state.players.find(x=>x.id===d.id);if(!p||p.safe||p.dead)return;
  const reach=reachable(p.pos,stepsFor(p));if(!reach.has(d.to))return;
  // ticket check for villains on mtr/ferry path (simplified: destination edge type from any neighbour)
  state.moves[d.id]=d.to;
  const alive=state.players.filter(x=>!x.safe&&!x.dead);
- if(alive.every(x=>state.moves[x.id]!==undefined))resolveRound();else broadcast()}
+ botsAct();if(state.phase==='play'&&alive.every(x=>state.moves[x.id]!==undefined))resolveRound();else broadcast()}
 function resolveRound(){const notes=[];
  state.players.forEach(p=>{const to=state.moves[p.id];if(to===undefined)return;
   const usedTransport=[...adj[p.pos]].some(j=>j===to&&edgeType(p.pos,j)!=='walk')||reachable(p.pos,2).has(to)&&p.role==='cat'&&to!==p.pos;
