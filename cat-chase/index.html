@@ -127,8 +127,7 @@ $('callBtn').onclick=()=>{if(isHost)hostCall({id:myId});else pub('call',{id:myId
 function hostCall(d){const owner=state.players.find(p=>p.id===d.id&&p.role==='owner');if(!owner)return;
  state.players.filter(p=>p.role==='cat'&&!p.safe&&!p.dead).forEach(c=>{
   (c.private=c.private||[]).push('📣 主人叫你：屋企喺你嘅'+dirName(c.pos,state.home)+'方！')});
- state.players.filter(p=>p.role==='villain').forEach(v=>{
- state.log.push('主人叫咗貓，位置暴露咗。');broadcast()}
+ state.log.push('主人叫咗貓。');broadcast()}
 function hostMove(d){if(state.phase!=='play')return;const p=state.players.find(x=>x.id===d.id);if(!p||p.safe||p.dead)return;
  const reach=reachable(p.pos,stepsFor(p));if(!reach.has(d.to))return;
  // ticket check for villains on mtr/ferry path (simplified: destination edge type from any neighbour)
