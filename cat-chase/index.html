@@ -79,7 +79,7 @@ function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2
  if(Math.abs(dx)>Math.abs(dy)*1.4)return dx>0?'東':'西';if(Math.abs(dy)>Math.abs(dx)*1.4)return dy>0?'北':'南';
  return (dy>0?'東北':'東南').replace('東',dx>0?'東':'西')}
 function connect(cb){if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請重新整理。';return}
- client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'cat-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
+ client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:'cat-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
  client.on('connect',()=>{client.subscribe('zhixin-cat/'+room+'/#');cb&&cb()});
  client.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}
   if(t.endsWith('/join')&&isHost)hostJoin(d);
