@@ -78,15 +78,24 @@ function reachable(from,steps){const seen=new Map([[from,0]]);let frontier=[from
 function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2];
  if(Math.abs(dx)>Math.abs(dy)*1.4)return dx>0?'東':'西';if(Math.abs(dy)>Math.abs(dx)*1.4)return dy>0?'北':'南';
  return (dy>0?'東北':'東南').replace('東',dx>0?'東':'西')}
-function connect(cb){if(typeof mqtt==='undefined'){$('homeMsg').textContent='載入唔到連線程式，請重新整理。';return}
- client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:'cat-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:1000});
- client.on('connect',()=>{client.subscribe('zhixin-cat/'+room+'/#');cb&&cb()});
+const seenMsg=new Set();
+function handleMsg(kind,d){if(d._mid){if(seenMsg.has(d._mid))return;seenMsg.add(d._mid)}
+ if(kind==='join'&&isHost)hostJoin(d);
+ if(kind==='move'&&isHost)hostMove(d);
+ if(kind==='call'&&isHost)hostCall(d);
+ if(kind==='state'){if(!isHost){state=d;render()}}}
+function connect(cb){
+ // Transport 1: MQTT
+ try{client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:'cat-'+myId+'-'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:8000,keepalive:15,reconnectPeriod:2000});
+ client.on('connect',()=>client.subscribe('zhixin-cat/'+room+'/#'));
  client.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}
-  if(t.endsWith('/join')&&isHost)hostJoin(d);
-  if(t.endsWith('/move')&&isHost)hostMove(d);
-  if(t.endsWith('/call')&&isHost)hostCall(d);
-  if(t.endsWith('/state')){state=d;render()}})}
-const pub=(kind,obj)=>client&&client.publish('zhixin-cat/'+room+'/'+kind,JSON.stringify(obj));
+  handleMsg(t.split('/').pop(),d)})}catch(e){}
+ // Transport 2: ntfy.sh SSE fallback (works where MQTT websocket is blocked)
+ try{const es=new EventSource('https://ntfy.sh/zhixin-cat-'+room+'/sse');
+ es.onmessage=e=>{try{const outer=JSON.parse(e.data);if(!outer.message)return;
+  const d=JSON.parse(outer.message);handleMsg(d._kind,d)}catch(err){}}}catch(e){}
+ cb&&cb()}
+const pub=(kind,obj)=>{obj._mid=myId+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,6);obj._kind=kind;const s=JSON.stringify(obj);try{client&&client.publish('zhixin-cat/'+room+'/'+kind,s)}catch(e){}try{fetch('https://ntfy.sh/zhixin-cat-'+room,{method:'POST',body:s})}catch(e){}};
 function newState(){return{phase:'lobby',round:0,players:[],log:[],moves:{},winner:null,home:null,revealed:{}}}
 function hostJoin(d){if(!state||state.phase!=='lobby')return;
  const ex=state.players.find(p=>p.id===d.id);if(!ex)state.players.push({id:d.id,name:d.name,pick:d.pick});else if(d.pick!==undefined)ex.pick=d.pick;
