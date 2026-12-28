@@ -192,7 +192,7 @@ function render(){if(!state)return;
 let VB={x:0,y:0,w:1000,h:620};
 function applyVB(){const svg=$('map');svg.setAttribute('viewBox',VB.x+' '+VB.y+' '+VB.w+' '+VB.h)}
 function drawMap(p){const svg=$('map');const reach=state.phase==='play'&&!p.safe&&!p.dead?reachable(p.pos,stepsFor(p)):new Map();
- let h='<rect width="1000" height="620" fill="#7fb8d8"/>';LAND.forEach(ring=>{h+='<polygon points="'+ring.map(c=>X(c[0])+','+Y(c[1])).join(' ')+'" fill="#f2e3c2" stroke="#fff" stroke-width="1.5"/>'});
+ let h='<rect width="1000" height="620" fill="#7fb8d8"/>';LAND.forEach(ring=>{h+='<polygon points="'+ring.map(c=>X(c[0])+','+Y(c[1])).join(' ')+'" fill="#f2e3c2" stroke="#d9c49a" stroke-width="1"/>'});
 
  EDGES.forEach(([i,j,t])=>{h+='<line class="edge '+(t==='mtr'?'mtr':t==='ferry'?'ferry':'')+'" x1="'+X(NODES[i][1])+'" y1="'+Y(NODES[i][2])+'" x2="'+X(NODES[j][1])+'" y2="'+Y(NODES[j][2])+'"/>'});
  BUS.forEach(([i,j])=>{h+='<line x1="'+X(NODES[i][1])+'" y1="'+Y(NODES[i][2])+'" x2="'+X(NODES[j][1])+'" y2="'+Y(NODES[j][2])+'" stroke="#46a050" stroke-width="2.5"/>'}); LINES.forEach(([color,name,stations])=>{const pts=stations.map(st=>X(st[1])+','+Y(st[2])).join(' ');h+='<polyline points="'+pts+'" fill="none" stroke="rgb('+color.join(',')+')" stroke-width="4" stroke-linejoin="round"/>'}); NODES.forEach((n,i)=>{const isReach=reach.has(i)&&i!==p.pos;const landmark=!!n[3];
