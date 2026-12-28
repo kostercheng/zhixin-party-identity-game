@@ -30,8 +30,8 @@ small{color:#567}
 <button class="alt" id="joinBtn">加入房間</button>
 <p id="homeMsg"></p>
 <details><summary>規則同職業</summary><p>
-貓：每回合行 2 步，無票限制；搭港鐵／渡輪會現身；每 5 回合聞到屋企方向，第 12 回合起每回合更新。<br>
-主人：知屋企位置，半徑 1 見到貓；可以叫貓俾方向，但暴露自己位置；搵到貓即安全。<br>
+貓：每回合行 2 步，無票限制；搭港鐵／渡輪會現身；第 3 回合起聞到屋企方向，第 12 回合起每回合更新。<br>
+主人：知屋企位置，半徑 1 見到貓；可以叫貓俾方向，唔暴露自己位置；搵到貓即安全。<br>
 壞人：每回合行 1 步（外賣仔 2 步、僵屍隔回合跳），港鐵／渡輪票每人 3 張。職業技能自動觸發，情報只俾自己知，唔共享。<br>
 勝負：過半數貓返屋企／俾主人搵到，貓隊贏；過半數貓俾捉，壞人贏；18 回合未分勝負和局。捉貓最多嘅壞人係大贏家。
 </p></details></div>
@@ -45,7 +45,7 @@ small{color:#567}
 <div id="role"></div><div id="status"></div>
 <div><button class="ghost" id="zin">＋ 放大</button> <button class="ghost" id="zout">－ 縮小</button> <button class="ghost" id="zreset">全圖</button> <small>拖動地圖平移，雙指／滾輪縮放</small></div><svg id="map" viewBox="0 0 1000 562" preserveAspectRatio="xMidYMid meet"></svg>
 <p><small>撳黃色節點移動。紅虛線＝港鐵／渡輪（貓搭會現身；壞人用票）。</small></p>
-<button class="alt" id="callBtn" style="display:none">📣 叫貓（俾方向，暴露自己）</button>
+<button class="alt" id="callBtn" style="display:none">📣 叫貓（俾方向）</button>
 <button class="ghost" id="stayBtn">留喺原地</button>
 <h3>情報</h3><div id="log"></div></div>
 </div>
@@ -128,7 +128,6 @@ function hostCall(d){const owner=state.players.find(p=>p.id===d.id&&p.role==='ow
  state.players.filter(p=>p.role==='cat'&&!p.safe&&!p.dead).forEach(c=>{
   (c.private=c.private||[]).push('📣 主人叫你：屋企喺你嘅'+dirName(c.pos,state.home)+'方！')});
  state.players.filter(p=>p.role==='villain').forEach(v=>{
-  (v.private=v.private||[]).push('📣 主人叫貓，佢喺'+NODES[owner.pos][0]+'附近！')});
  state.log.push('主人叫咗貓，位置暴露咗。');broadcast()}
 function hostMove(d){if(state.phase!=='play')return;const p=state.players.find(x=>x.id===d.id);if(!p||p.safe||p.dead)return;
  const reach=reachable(p.pos,stepsFor(p));if(!reach.has(d.to))return;
@@ -155,7 +154,7 @@ function resolveRound(){const notes=[];
  // skills / hints
  state.players.forEach(p=>{p.private=p.private||[];
   const cats=state.players.filter(c=>c.role==='cat'&&!c.safe&&!c.dead);
-  if(p.role==='cat'&&(state.round%5===0||state.round>=12))
+  if(p.role==='cat'&&(state.round>=3))
    p.private.push('👃 聞到屋企喺'+dirName(p.pos,state.home)+'方'+(adj[p.pos].has(state.home)||p.pos===state.home?'，就喺附近！':''));
   if(p.role==='villain'&&cats.length){const c=cats[0];
    if(p.prof[0]==='算命佬'&&state.round%3===0)p.private.push(dist(NODES[p.pos],NODES[c.pos])<0.03?'🔮 太近，算唔出…':'🔮 貓喺你嘅'+dirName(p.pos,c.pos)+'方');
@@ -168,7 +167,7 @@ function resolveRound(){const notes=[];
  state.log.push('— 第 '+state.round+' 回合 —',...notes);
  const cats=state.players.filter(p=>p.role==='cat');
  const safe=cats.filter(c=>c.safe).length,caught=cats.filter(c=>c.dead).length;
- if(safe>cats.length/2)state.winner='🐱 貓隊贏！過半數貓安全返屋企。';
+ if(safe>cats.length/2||(cats.length===2&&safe>=1))state.winner='🐱 貓隊贏！貓安全返屋企。';
  else if(caught>cats.length/2){const best=[...state.players].sort((a,b)=>(b.caught||0)-(a.caught||0))[0];
   state.winner='😈 壞人贏！大贏家係 '+best.name+'，捉咗 '+best.caught+' 隻貓。'}
  else if(state.round>=18)state.winner='🤝 18 回合到，和局。';
