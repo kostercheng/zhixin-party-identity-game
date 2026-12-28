@@ -93,10 +93,10 @@ function hostJoin(d){if(!state||state.phase!=='lobby')return;
  broadcast()}
 function broadcast(){pub('state',state);render()}
 $('createBtn').onclick=()=>{myName=$('name').value.trim()||'主持';room=Math.random().toString(36).slice(2,8).toUpperCase();
- isHost=true;state=newState();state.players.push({id:myId,name:myName,pick:$('rolePick').value});connect(()=>broadcast());showLobby()};
+ isHost=true;state=newState();state.players.push({id:myId,name:myName,pick:$('rolePick').value});connect(()=>broadcast());setInterval(()=>{if(isHost&&state&&state.phase==='lobby')broadcast()},3000);showLobby()};
 $('joinBtn').onclick=()=>{myName=$('name').value.trim()||'玩家';room=$('code').value.trim().toUpperCase();
  if(room.length<4){$('homeMsg').textContent='請輸入房間碼';return}
- connect(()=>{pub('join',{id:myId,name:myName,pick:$('rolePick').value});setInterval(()=>{if(!state)pub('join',{id:myId,name:myName,pick:$('rolePick').value})},2000)});showLobby()};
+ connect(()=>{pub('join',{id:myId,name:myName,pick:$('rolePick').value});setInterval(()=>{if(!state||!state.players.find(p=>p.id===myId))pub('join',{id:myId,name:myName,pick:$('rolePick').value})},2000)});showLobby()};
 function showLobby(){$('home').style.display='none';$('lobby').style.display='block';$('roomCode').textContent=room;
  $('startBtn').style.display=isHost?'inline-block':'none';$('botBtn').style.display=isHost?'inline-block':'none';$('bot6Btn').style.display=isHost?'inline-block':'none'}
 $('copyBtn').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#'+room);
