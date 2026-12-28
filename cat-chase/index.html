@@ -195,7 +195,7 @@ function drawMap(p){const svg=$('map');const reach=state.phase==='play'&&!p.safe
  LINES.forEach(([color,name,stations])=>{const pts=stations.map(st=>X(st[1])+','+Y(st[2])).join(' ');h+='<polyline points="'+pts+'" fill="none" stroke="rgb('+color.join(',')+')" stroke-width="4" stroke-linejoin="round"/>'}); NODES.forEach((n,i)=>{const isReach=reach.has(i)&&i!==p.pos;const landmark=!!n[3];
   h+='<g class="node '+(isReach?'reach':'')+'" data-i="'+i+'"><circle cx="'+X(n[1])+'" cy="'+Y(n[2])+'" r="'+(isReach?14:landmark?11:8)+'"/>'+
   '<text x="'+X(n[1])+'" y="'+(Y(n[2])+3.5)+'" font-size="9" font-weight="800">'+(i+1)+'</text>'+
-  (landmark?'<text x="'+X(n[1])+'" y="'+(Y(n[2])-15)+'">'+n[0]+'</text>':'')+'</g>'});
+  (landmark&&VB.w<620?'<text x="'+X(n[1])+'" y="'+(Y(n[2])-15)+'">'+n[0]+'</text>':'')+'</g>'});
  if(p.role==='owner')h+='<text x="'+X(NODES[state.home][1])+'" y="'+(Y(NODES[state.home][2])+28)+'" font-size="26" text-anchor="middle">🏠</text>';
  state.players.forEach(q=>{let show=q.id===myId;
   if(q.role==='cat'&&state.revealed[q.id]===state.round)show=true;
@@ -208,9 +208,9 @@ function drawMap(p){const svg=$('map');const reach=state.phase==='play'&&!p.safe
 function zoom(f,cx,cy){const nw=Math.min(1000,Math.max(180,VB.w*f));const nh=nw*0.62;
  const px=cx??(VB.x+VB.w/2),py=cy??(VB.y+VB.h/2);
  VB.x=Math.min(1000-nw,Math.max(0,px-(px-VB.x)*(nw/VB.w)));
- VB.y=Math.min(620-nh,Math.max(0,py-(py-VB.y)*(nh/VB.h)));VB.w=nw;VB.h=nh;applyVB()}
+ VB.y=Math.min(620-nh,Math.max(0,py-(py-VB.y)*(nh/VB.h)));VB.w=nw;VB.h=nh;if(state&&me())drawMap(me());else applyVB()}
 $('zin').onclick=()=>zoom(0.7);$('zout').onclick=()=>zoom(1.4);
-$('zreset').onclick=()=>{VB={x:0,y:0,w:1000,h:620};applyVB()};
+$('zreset').onclick=()=>{VB={x:0,y:0,w:1000,h:620};if(state&&me())drawMap(me());else applyVB()};
 (function(){const svg=$('map');let drag=null,pinch=null;
  svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:VB.x,vy:VB.y}});
  svg.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect();
