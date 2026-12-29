@@ -83,15 +83,19 @@ $("start").onclick=()=>{if(!isHost)return;const ps=state.players;
    f.forEach(x=>adj[x].forEach((t,y)=>{if(!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}
   return seen.get(b)??99}
  let best=null,bestScore=-1;
- for(let trial=0;trial<300;trial++){const pool=shuffle([...Array(199).keys()]).slice(0,ps.length);
+ for(let trial=0;trial<80;trial++){const pool=shuffle([...Array(199).keys()]).slice(0,ps.length);
   let score=99;ps.forEach((p,i)=>ps.forEach((q,j)=>{if(i<j){
    const d=gdist(pool[i],pool[j]);
    const w=(p.role==="cat"||q.role==="cat")&&p.role!==q.role?d*2:d;
    score=Math.min(score,w)}}));
   if(score>bestScore){bestScore=score;best=pool}}
  ps.forEach((p,i)=>{p.pos=best[i];p.trail=[p.pos]});
- do{state.home=Math.floor(Math.random()*199)}while(ps.some(p=>p.pos===state.home)||
-  ps.filter(p=>p.role==="cat").some(c=>gdist(c.pos,state.home)<10));
+ let homeBest=0,homeScore=-1;
+ for(let trial=0;trial<200;trial++){const h=Math.floor(Math.random()*199);
+  if(ps.some(p=>p.pos===h))continue;
+  const sc=Math.min(...ps.filter(p=>p.role==="cat").map(c=>gdist(c.pos,h)));
+  if(sc>homeScore){homeScore=sc;homeBest=h}}
+ state.home=homeBest;
  state.phase="play";state.round=1;state.moves={};state.revealed={};state.winner="";
  state.log=["遊戲開始！貓要返屋企，壞人各自捉貓。"];broadcast();botTurn()};
 function me(){return state.players.find(p=>p.id===myId)}
