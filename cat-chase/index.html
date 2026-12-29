@@ -99,8 +99,7 @@ $("start").onclick=()=>{if(!isHost)return;const ps=state.players;
  state.phase="play";state.round=1;state.moves={};state.revealed={};state.winner="";
  state.log=["遊戲開始！貓要返屋企，壞人各自捉貓。"];broadcast();botTurn()};
 function me(){return state.players.find(p=>p.id===myId)}
-function stepsFor(p){if(p.role==="cat")return 1;if(p.prof&&p.prof[0]==="外賣仔")return 2;
- if(p.prof&&p.prof[0]==="僵屍")return 2;return 1}
+function stepsFor(p){return 1}
 function reachable(from,steps){const seen=new Map([[from,0]]);let f=[from];
  for(let s=0;s<steps;s++){const n=[];f.forEach(x=>adj[x].forEach((t,y)=>{if(!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}return seen}
 function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2];
