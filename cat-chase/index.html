@@ -110,7 +110,7 @@ function hostMove(d){if(state.phase!=="play")return;const p=state.players.find(x
  if(!p||p.safe||p.dead||state.moves[d.id]!==undefined)return;
  if(!reachable(p.pos,stepsFor(p)).has(d.to))return;state.moves[d.id]=d.to;
  if(state.players.filter(x=>!x.safe&&!x.dead).every(x=>state.moves[x.id]!==undefined))resolve();else broadcast()}
-function resolve(){const notes=[];
+function resolve(){const notes=[];state.animFrom={};state.players.forEach(p=>state.animFrom[p.id]=p.pos);
  state.players.forEach(p=>{if(p.safe||p.dead)return;const to=state.moves[p.id]??p.pos;
   const transport=to!==p.pos&&[...adj[p.pos]].some(j=>j===to&&adj[p.pos].get(j)!=="walk");
   if(p.role==="villain"&&transport&&p.tickets>0)p.tickets--;
@@ -160,6 +160,7 @@ function botTurn(){if(!isHost||state.phase!=="play")return;
  setTimeout(()=>{state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
   .forEach(p=>hostMove({id:p.id,to:botMove(p)}));
   const o=state.players.find(p=>p.bot&&p.role==="owner");if(o&&Math.random()<0.5)hostCall({id:o.id})},600)}
+let animT=1,animStart=0;
 let VB={x:0,y:0,w:1000,h:748};
 function applyVB(){$("map").setAttribute("viewBox",VB.x+" "+VB.y+" "+VB.w+" "+VB.h)}
 function zoom(f){const nw=Math.min(1000,Math.max(200,VB.w*f)),nh=nw*0.748;
@@ -186,9 +187,13 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
   if(p.role==="cat"&&q.role==="villain")show=true;
   if(show&&!q.safe&&!q.dead){const col=q.role==="villain"?"#c1272d":q.role==="cat"?"#2a9d8f":"#e9c46a";
    const spr=q.role==="cat"?SPRITES.cat:q.role==="owner"?SPRITES.owner:SPRITES[q.prof[0]];
-   h+='<circle cx="'+NODES[q.pos][1]+'" cy="'+NODES[q.pos][2]+'" r="26" fill="'+col+'" fill-opacity="0.3" stroke="'+col+'" stroke-width="4"/>'+
-   '<image href="'+spr+'" x="'+(NODES[q.pos][1]-30)+'" y="'+(NODES[q.pos][2]-38)+'" width="60" height="60"/>'+
-   '<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]-30)+'" font-size="15" font-weight="800" text-anchor="middle" fill="'+col+'">'+q.name+"</text>"}});
+   const from=(state.animFrom&&state.animFrom[q.id]!==undefined)?state.animFrom[q.id]:q.pos;
+   const e=animT<0.5?2*animT*animT:1-Math.pow(-2*animT+2,2)/2;
+   const mx=NODES[from][1]+(NODES[q.pos][1]-NODES[from][1])*e;
+   const my=NODES[from][2]+(NODES[q.pos][2]-NODES[from][2])*e-Math.sin(e*Math.PI)*14;
+   h+='<circle cx="'+mx+'" cy="'+my+'" r="26" fill="'+col+'" fill-opacity="0.3" stroke="'+col+'" stroke-width="4"/>'+
+   '<image href="'+spr+'" x="'+(mx-30)+'" y="'+(my-38)+'" width="60" height="60"/>'+
+   '<text x="'+mx+'" y="'+(my-30)+'" font-size="15" font-weight="800" text-anchor="middle" fill="'+col+'">'+q.name+"</text>"}});
  h+='<g transform="translate('+(VB.x+VB.w-52)+','+(VB.y+52)+')"><circle r="40" fill="#fff8ec" fill-opacity="0.9" stroke="#8a3324" stroke-width="2"/>'+'<text y="-22" font-size="17" font-weight="800" text-anchor="middle">北</text><text y="34" font-size="17" font-weight="800" text-anchor="middle">南</text>'+'<text x="-28" y="6" font-size="17" font-weight="800" text-anchor="middle">西</text><text x="28" y="6" font-size="17" font-weight="800" text-anchor="middle">東</text>'+'<polygon points="0,-18 6,0 -6,0" fill="#c1272d"/></g>';svgEl.innerHTML=h;applyVB();
  svgEl.querySelectorAll(".reach").forEach(g=>g.onclick=()=>submitMove(+g.dataset.i));
  $("dest").innerHTML=[...reach.keys()].filter(i=>i!==p.pos)
@@ -206,6 +211,8 @@ function render(){if(!state)return;
   (state.winner?"<br><b>"+state.winner+"</b>":"<br>撳橙色圈或下面掣移動（"+stepsFor(p)+" 步）"+
    (state.moves[myId]!==undefined?"｜已提交，等其他人":""));
  $("call").style.display=p.role==="owner"&&state.phase==="play"?"inline-block":"none";
+ if(state.animFrom&&state._animRound!==state.round+state.log.length){state._animRound=state.round+state.log.length;animStart=performance.now();animT=0;
+  const step=now=>{animT=Math.min(1,(now-animStart)/900);drawMap(p);if(animT<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
  drawMap(p);
  $("log").innerHTML=[...(p.private||[]).slice(-6),...state.log.slice(-14)].map(x=>"<div>"+x+"</div>").join("")}
 </script></body></html>
