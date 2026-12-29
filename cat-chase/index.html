@@ -136,7 +136,9 @@ function resolve(){if(state._resolvedRound===state.round)return;state._resolvedR
   p.pos=to;p.trail.push(to);
   if(p.role==="cat"&&(transport||[...adj[to]].some(j=>adj[to].get(j)==="mtr"&&state.moves[p.id]!==undefined&&transport))){
    state.revealed[p.id]=state.round;notes.push("🐱 貓搭交通工具現身喺 "+(to+1)+" 號站！")}
-  if(p.role==="cat"&&to===state.home){p.safe=true;notes.push("🏠 貓返到屋企，安全！")}});
+  if(p.role==="cat"&&to===state.home){p.safe=true;notes.push("🏠 貓返到屋企，安全！")}
+  if(p.role==="cat"&&!p.safe&&dist(to,state.home)<130){state.revealed[p.id]=state.round;
+   notes.push("🐱 貓行經屋企附近，行蹤俾所有人發現！")}});
  const owner=state.players.find(p=>p.role==="owner");
  state.players.filter(p=>p.role==="cat"&&!p.safe&&!p.dead).forEach(c=>{
   if(owner&&c.pos===owner.pos){c.safe=true;notes.push("💛 主人搵到貓，安全！")}});
@@ -200,6 +202,7 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
  reach.forEach((s,i)=>{if(i===p.pos)return;
   h+='<g class="reach" data-i="'+i+'"><circle cx="'+NODES[i][1]+'" cy="'+NODES[i][2]+'" r="'+(20*S+8)+'" fill="#ff8c4244" stroke="#c1272d" stroke-width="'+(3*S+1)+'"/></g>'});
  if(p.role==="owner"||state.phase==="end")h+='<text x="'+NODES[state.home][1]+'" y="'+(NODES[state.home][2]-18)+'" font-size="30" text-anchor="middle">🏠</text>';
+ if(p.role==="cat"&&dist(p.pos,state.home)<130)h+='<text x="'+NODES[state.home][1]+'" y="'+(NODES[state.home][2]-18)+'" font-size="34" text-anchor="middle" opacity="'+(0.35+0.3*Math.abs(Math.sin(Date.now()/300)))+'">🏠</text>';
  state.players.forEach(q=>{let show=q.id===myId;
   if(q.role==="cat"&&state.revealed[q.id]===state.round)show=true;
   if(p.role==="owner"&&q.role==="cat"&&(q.pos===p.pos||adj[p.pos].has(q.pos)))show=true;
