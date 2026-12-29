@@ -175,8 +175,8 @@ function botMove(p){const reach=[...reachable(p.pos,stepsFor(p)).keys()];
  if(p.role==="cat"){const vs=state.players.filter(x=>x.role==="villain").map(x=>x.pos);
   const safe=reach.filter(r=>!vs.includes(r));if(safe.length)return safe[0]}
  return reach[0]}
-function botTurn(){if(!isHost||state.phase!=="play")return;if(state._botRound===state.round)return;state._botRound=state.round;
- setTimeout(()=>{if(!state.players.some(p=>!p.bot&&state.moves[p.id]!==undefined))return;state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
+function botTurn(){if(!isHost||state.phase!=="play")return;if(state._botRound===state.round)return;
+ setTimeout(()=>{if(state._botRound===state.round)return;if(!state.players.some(p=>!p.bot&&state.moves[p.id]!==undefined))return;state._botRound=state.round;state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
   .forEach(p=>hostMove({id:p.id,to:botMove(p)}));
   const o=state.players.find(p=>p.bot&&p.role==="owner");if(o&&Math.random()<0.5)hostCall({id:o.id})},600)}
 let animT=1,animStart=0;
