@@ -18,7 +18,7 @@ button.alt{background:#2a9d8f}button.ghost{background:#e9e2d0;color:#123}input,s
 <div class="card" id="game" style="display:none"><div id="role" style="font-size:20px;font-weight:800"></div><div id="status"></div>
 <div><button class="ghost" id="zin">＋ 放大</button><button class="ghost" id="zout">－ 縮小</button><button class="ghost" id="zreset">全圖</button><small>拖動平移，雙指縮放</small></div>
 <div id="compass" style="font-size:15px;margin:4px 0">🧭 地圖方向：上＝北 ⬆️　下＝南 ⬇️　左＝西 ⬅️　右＝東 ➡️</div><svg id="map" viewBox="0 0 1000 748" preserveAspectRatio="xMidYMid meet"></svg>
-<div id="dest"></div><button id="call" class="alt" style="display:none">📣 叫貓（俾方向）</button><button class="ghost" id="stay">留喺原地</button>
+<div id="dest"></div><button id="call" class="alt" style="display:none">📣 叫貓（俾方向）</button><button class="ghost" id="stay">留喺原地</button><button id="skill" class="alt" style="display:none">✨ 放技能</button>
 <h3>情報</h3><div id="log"></div></div>
 <details class="card"><summary>規則同職業</summary><p>6人1貓・8人2貓・10人3貓。貓每回合2步，無票限制，搭地鐵／渡輪現身，第3回合起聞到屋企方向。主人知屋企，半徑1見貓，叫貓俾方向唔暴露。壞人每回合1步（外賣仔2步、僵屍隔回合跳3步），交通票3張，職業技能自動觸發、情報唔共享。過半貓安全貓隊贏（8人局1隻安全即贏），過半被捉壞人贏，18回合和局，捉最多貓嘅壞人係大贏家。</p>
 <p>算命佬每3回合算方向・外賣仔行2步・偵探睇貓舊路・黑客地鐵CCTV・看更路線通知・地盤佬拆節點・小食店老闆放食物・警察查情報・道士符陣現形・僵屍跳躍・鬼中途落車・妖怪假方向・和尚技能失效・設計師改連接。</p></details>
@@ -38,6 +38,7 @@ function handle(kind,d){if(d._mid){if(seen.has(d._mid))return;seen.add(d._mid)}
  if(kind==="join"&&isHost){if(!state.players.find(p=>p.id===d.id))state.players.push({id:d.id,name:d.name,pick:d.pick||"",bot:false});broadcast()}
  if(kind==="move"&&isHost)hostMove(d);
  if(kind==="call"&&isHost)hostCall(d);
+ if(kind==="skill"&&isHost)hostSkill(d);
  if(kind==="state"&&!isHost){state=d;render()}}
 function connect(){try{client=mqtt.connect("wss://broker.emqx.io:8084/mqtt",{clientId:"cat2-"+myId,clean:true,reconnectPeriod:2000});
  client.on("connect",()=>client.subscribe("zhixin-cat2/"+room+"/#"));
@@ -95,7 +96,7 @@ $("start").onclick=()=>{if(!isHost)return;const ps=state.players;
  state.log=["遊戲開始！貓要返屋企，壞人各自捉貓。"];broadcast();botTurn()};
 function me(){return state.players.find(p=>p.id===myId)}
 function stepsFor(p){if(p.role==="cat")return 2;if(p.prof&&p.prof[0]==="外賣仔")return 2;
- if(p.prof&&p.prof[0]==="僵屍")return state.round%2===0?3:0;return 1}
+ if(p.prof&&p.prof[0]==="僵屍")return 2;return 1}
 function reachable(from,steps){const seen=new Map([[from,0]]);let f=[from];
  for(let s=0;s<steps;s++){const n=[];f.forEach(x=>adj[x].forEach((t,y)=>{if(!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}return seen}
 function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2];
@@ -103,6 +104,20 @@ function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2
 function dist(a,b){return Math.hypot(NODES[a][1]-NODES[b][1],NODES[a][2]-NODES[b][2])}
 function submitMove(to){pub("move",{id:myId,to});if(isHost)hostMove({id:myId,to})}
 $("stay").onclick=()=>submitMove(me().pos);
+$("skill").onclick=()=>{pub("skill",{id:myId});if(isHost)hostSkill({id:myId})};
+function hostSkill(d){const p=state.players.find(x=>x.id===d.id);if(!p||p.role!=="villain"||!p.prof)return;
+ p.skillCd=p.skillCd||0;if(state.round<p.skillCd){p.private.push("⏳ 技能冷卻中，第 "+p.skillCd+" 回合先可以用");broadcast();return}
+ const c=state.players.find(x=>x.role==="cat"&&!x.safe&&!x.dead);if(!c)return;
+ const prof=p.prof[0];p.skillCd=state.round+3;
+ if(prof==="算命佬")p.private.push(dist(p.pos,c.pos)<120?"🔮 貓喺附近":"🔮 貓喺"+dirName(p.pos,c.pos)+"方，約 "+Math.round(dist(p.pos,c.pos)/60)+" 格");
+ else if(prof==="偵探")p.private.push("🕵️ 貓最近路線："+c.trail.slice(-5).map(x=>x+1).join("→"));
+ else if(prof==="黑客"){state.revealed[c.id]=state.round;p.private.push("💻 CCTV 影到貓喺 "+(c.pos+1)+" 號站")}
+ else if(prof==="警察")p.private.push("👮 查到情報：貓喺 "+(c.pos+1)+" 號站一帶");
+ else if(prof==="道士")p.private.push(dist(p.pos,c.pos)<150?"🧧 符陣有反應，貓喺附近！":"🧧 符陣冇反應");
+ else if(prof==="小食店老闆")p.private.push("🍢 放咗食物，貓喺"+dirName(p.pos,c.pos)+"方聞到香味");
+ else if(prof==="看更")p.private.push(c.trail.some(x=>p.trail.includes(x))?"🧹 有貓行經你走過嘅路！":"🧹 未有貓行經你嘅路");
+ else p.private.push("✨ "+prof+" 技能發動！貓喺"+dirName(p.pos,c.pos)+"方");
+ state.log.push(p.prof[1]+" "+p.name+" 放咗技能。");broadcast()}
 $("call").onclick=()=>{pub("call",{id:myId});if(isHost)hostCall({id:myId})};
 function hostCall(d){const o=state.players.find(p=>p.id===d.id);if(!o||o.role!=="owner")return;
  state.players.filter(p=>p.role==="cat"&&!p.safe&&!p.dead).forEach(c=>c.private.push("📣 主人叫你：屋企喺"+dirName(c.pos,state.home)+"方"));
@@ -212,6 +227,8 @@ function render(){if(!state)return;
   (state.winner?"<br><b>"+state.winner+"</b>":"<br>撳橙色圈或下面掣移動（"+stepsFor(p)+" 步）"+
    (state.moves[myId]!==undefined?"｜已提交，等其他人":""));
  $("call").style.display=p.role==="owner"&&state.phase==="play"?"inline-block":"none";
+ $("skill").style.display=p.role==="villain"&&state.phase==="play"?"inline-block":"none";
+ if(p.role==="villain")$("skill").textContent="✨ 放技能・"+p.prof[0]+(p.skillCd&&state.round<p.skillCd?"（冷卻至第"+p.skillCd+"回合）":"");
  if(state.animFrom&&state._animRound!==state.round+state.log.length){state._animRound=state.round+state.log.length;animStart=performance.now();animT=0;
   const step=now=>{animT=Math.min(1,(now-animStart)/900);drawMap(p);if(animT<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
  drawMap(p);
