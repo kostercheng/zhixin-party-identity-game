@@ -18,7 +18,7 @@ button.alt{background:#2a9d8f}button.ghost{background:#e9e2d0;color:#123}input,s
 <div class="card" id="game" style="display:none"><div id="role" style="font-size:20px;font-weight:800"></div><div id="status"></div>
 <div id="log" style="background:#fff;border:2px solid #e4572e;border-radius:10px;padding:8px;margin:6px 0"></div><div><button class="ghost" id="zin">＋ 放大</button><button class="ghost" id="zout">－ 縮小</button><button class="ghost" id="zreset">全圖</button><small>拖動平移，雙指縮放</small></div>
 <div id="compass" style="font-size:15px;margin:4px 0">🧭 地圖方向：上＝北 ⬆️　下＝南 ⬇️　左＝西 ⬅️　右＝東 ➡️</div><svg id="map" viewBox="0 0 1000 748" preserveAspectRatio="xMidYMid meet"></svg>
-<div id="endOverlay" style="display:none;text-align:center;font-size:26px;font-weight:800;padding:16px;background:linear-gradient(135deg,#ffe29a,#ffb4a2);border-radius:14px;margin:8px 0"></div><div id="dest"></div><button id="call" class="alt" style="display:none">📣 叫貓（俾方向）</button><button class="ghost" id="stay">留喺原地</button><button id="skill" class="alt" style="display:none">✨ 放技能</button>
+<div id="endOverlay" style="display:none;text-align:center;font-size:26px;font-weight:800;padding:16px;background:linear-gradient(135deg,#ffe29a,#ffb4a2);border-radius:14px;margin:8px 0"></div><div id="dest"></div><button id="call" class="alt" style="display:none">📣 叫貓（俾方向）</button><button class="ghost" id="stay">留喺原地</button><button id="skill" class="alt" style="display:none">✨ 放技能</button><button id="reveal" class="alt" style="display:none">👀 主動現身</button>
 </div>
 <details class="card"><summary>規則同職業</summary><p>2人起玩（2人：貓對壞人；6人1貓・8人2貓・10人3貓）。貓每回合1步，無票限制，搭地鐵／渡輪現身，第5回合起聞到屋企方向；貓喺第3、8、13、18回合現身（蘇格蘭特警設定）。主人知屋企，行到同一站先救到貓，叫貓俾方向唔暴露。壞人每回合1步（外賣仔2步、僵屍隔回合跳3步），交通票3張，壞人唔同壞人樣，冇特殊技能。過半貓安全貓隊贏（8人局1隻安全即贏），過半被捉壞人贏，18回合和局，捉最多貓嘅壞人係大贏家。</p>
 <p>壞人係唔同壞人樣（黑衣人、黑警、惡霸地盤佬等），冇特殊技能，靠走位捉貓。</p></details>
@@ -39,6 +39,7 @@ function handle(kind,d){if(d._mid){if(seen.has(d._mid))return;seen.add(d._mid)}
  if(kind==="move"&&isHost)hostMove(d);
  if(kind==="call"&&isHost)hostCall(d);
  if(kind==="skill"&&isHost)hostSkill(d);
+ if(kind==="reveal"&&isHost)hostReveal(d);
  if(kind==="state"&&!isHost){state=d;render()}}
 function connect(){try{client=mqtt.connect("wss://broker.emqx.io:8084/mqtt",{clientId:"cat2-"+myId,clean:true,reconnectPeriod:2000});
  client.on("connect",()=>client.subscribe("zhixin-cat2/"+room+"/#"));
@@ -107,6 +108,12 @@ function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2
 function dist(a,b){return Math.hypot(NODES[a][1]-NODES[b][1],NODES[a][2]-NODES[b][2])}
 function submitMove(to){pub("move",{id:myId,to});if(isHost)hostMove({id:myId,to})}
 $("stay").onclick=()=>submitMove(me().pos);
+$("reveal").onclick=()=>{pub("reveal",{id:myId});if(isHost)hostReveal({id:myId})};
+function hostReveal(d){const c=state.players.find(x=>x.id===d.id);if(!c||c.role!=="cat")return;
+ c.reveals=c.reveals??3;if(c.reveals<=0){c.private.push("👀 現身機會用完啦");broadcast();return}
+ c.reveals--;state.revealed[c.id]=state.round;
+ c.private.push("👀 你主動現身，屋企喺"+dirName(c.pos,state.home)+"方，約 "+Math.round(dist(c.pos,state.home)/60)+" 格（剩 "+c.reveals+" 次）");
+ state.log.push("👀 貓主動現身喺 "+(c.pos+1)+" 號站！");broadcast()}
 $("skill").onclick=()=>{pub("skill",{id:myId});if(isHost)hostSkill({id:myId})};
 function hostSkill(d){const p=state.players.find(x=>x.id===d.id);if(!p||p.role!=="villain"||!p.prof)return;
  p.skillCd=p.skillCd||0;if(state.round<p.skillCd){p.private.push("⏳ 技能冷卻中，第 "+p.skillCd+" 回合先可以用");broadcast();return}
@@ -239,6 +246,8 @@ function render(){if(!state)return;
    (state.moves[myId]!==undefined?"｜已提交，等其他人":""));
  $("call").style.display=p.role==="owner"&&state.phase==="play"?"inline-block":"none";
  $("skill").style.display="none";
+ $("reveal").style.display=p.role==="cat"&&state.phase==="play"?"inline-block":"none";
+ if(p.role==="cat")$("reveal").textContent="👀 主動現身（剩 "+(p.reveals??3)+" 次）";
  if(p.role==="villain")$("skill").textContent="✨ 放技能・"+p.prof[0]+(p.skillCd&&state.round<p.skillCd?"（冷卻至第"+p.skillCd+"回合）":"");
  if(state.animFrom&&state._animRound!==state.round+state.log.length){state._animRound=state.round+state.log.length;animStart=performance.now();animT=0;
   const step=now=>{animT=Math.min(1,(now-animStart)/900);const eo=$("endOverlay");
