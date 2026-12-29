@@ -183,8 +183,11 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
   if(q.role==="cat"&&state.revealed[q.id]===state.round)show=true;
   if(p.role==="owner"&&q.role==="cat"&&(q.pos===p.pos||adj[p.pos].has(q.pos)))show=true;
   if(p.role==="cat"&&q.role==="villain")show=true;
-  if(show&&!q.safe&&!q.dead)h+='<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]+10)+'" font-size="30" text-anchor="middle">'+
-   (q.role==="cat"?"🐱":q.role==="owner"?"🧑":"😈")+"</text>"});
+  if(show&&!q.safe&&!q.dead){const col=q.role==="villain"?"#c1272d":q.role==="cat"?"#2a9d8f":"#e9c46a";
+   h+='<circle cx="'+NODES[q.pos][1]+'" cy="'+NODES[q.pos][2]+'" r="24" fill="'+col+'" fill-opacity="0.35" stroke="'+col+'" stroke-width="4"/>'+
+   '<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]+12)+'" font-size="34" text-anchor="middle">'+
+   (q.role==="cat"?"🐱":q.role==="owner"?"🧑":"😈")+"</text>"+
+   '<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]-30)+'" font-size="15" font-weight="800" text-anchor="middle" fill="'+col+'">'+q.name+"</text>"}});
  svgEl.innerHTML=h;applyVB();
  svgEl.querySelectorAll(".reach").forEach(g=>g.onclick=()=>submitMove(+g.dataset.i));
  $("dest").innerHTML=[...reach.keys()].filter(i=>i!==p.pos)
