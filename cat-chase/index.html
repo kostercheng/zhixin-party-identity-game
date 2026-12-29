@@ -71,11 +71,24 @@ $("start").onclick=()=>{if(!isHost)return;const ps=state.players;
  // simpler: rebuild remaining
  rem=[];["owner","cat","villain"].forEach(r=>{const need=roles.filter(x=>x===r).length-Object.values(assigned).filter(x=>x===r).length;
   for(let i=0;i<need;i++)rem.push(r)});shuffle(rem);left.forEach((p,i)=>assigned[p.id]=rem[i]);
- const profs=shuffle([...PROFS]);let vi=0;const used=new Set();
+ const profs=shuffle([...PROFS]);let vi=0;
  ps.forEach(p=>{p.role=assigned[p.id];p.prof=p.role==="villain"?profs[vi++%profs.length]:null;
-  let pos;do{pos=Math.floor(Math.random()*199)}while(used.has(pos));used.add(pos);
-  p.pos=pos;p.tickets=3;p.safe=false;p.dead=false;p.caught=0;p.private=[];p.trail=[pos]});
- do{state.home=Math.floor(Math.random()*199)}while(ps.some(p=>p.pos===state.home));
+  p.tickets=3;p.safe=false;p.dead=false;p.caught=0;p.private=[]});
+ // start positions: cats far from villains (graph distance >=6), everyone spread out
+ function gdist(a,b){const seen=new Map([[a,0]]);let f=[a];
+  for(let s=0;s<12;s++){if(seen.has(b))return seen.get(b);const n=[];
+   f.forEach(x=>adj[x].forEach((t,y)=>{if(!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}
+  return seen.get(b)??99}
+ let best=null,bestScore=-1;
+ for(let trial=0;trial<300;trial++){const pool=shuffle([...Array(199).keys()]).slice(0,ps.length);
+  let score=99;ps.forEach((p,i)=>ps.forEach((q,j)=>{if(i<j){
+   const d=gdist(pool[i],pool[j]);
+   const w=(p.role==="cat"||q.role==="cat")&&p.role!==q.role?d*2:d;
+   score=Math.min(score,w)}}));
+  if(score>bestScore){bestScore=score;best=pool}}
+ ps.forEach((p,i)=>{p.pos=best[i];p.trail=[p.pos]});
+ do{state.home=Math.floor(Math.random()*199)}while(ps.some(p=>p.pos===state.home)||
+  ps.filter(p=>p.role==="cat").some(c=>gdist(c.pos,state.home)<6));
  state.phase="play";state.round=1;state.moves={};state.revealed={};state.winner="";
  state.log=["遊戲開始！貓要返屋企，壞人各自捉貓。"];broadcast();botTurn()};
 function me(){return state.players.find(p=>p.id===myId)}
@@ -169,6 +182,7 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
  state.players.forEach(q=>{let show=q.id===myId;
   if(q.role==="cat"&&state.revealed[q.id]===state.round)show=true;
   if(p.role==="owner"&&q.role==="cat"&&(q.pos===p.pos||adj[p.pos].has(q.pos)))show=true;
+  if(p.role==="cat"&&q.role==="villain")show=true;
   if(show&&!q.safe&&!q.dead)h+='<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]+10)+'" font-size="30" text-anchor="middle">'+
    (q.role==="cat"?"🐱":q.role==="owner"?"🧑":"😈")+"</text>"});
  svgEl.innerHTML=h;applyVB();
