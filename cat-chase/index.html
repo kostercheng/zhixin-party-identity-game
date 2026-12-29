@@ -128,8 +128,8 @@ function hostCall(d){const o=state.players.find(p=>p.id===d.id);if(!o||o.role!==
 function hostMove(d){if(state.phase!=="play")return;const p=state.players.find(x=>x.id===d.id);
  if(!p||p.safe||p.dead||state.moves[d.id]!==undefined)return;
  if(!reachable(p.pos,stepsFor(p)).has(d.to))return;state.moves[d.id]=d.to;
- if(state.players.filter(x=>!x.safe&&!x.dead).every(x=>state.moves[x.id]!==undefined))resolve();else broadcast()}
-function resolve(){const notes=[];state.animFrom={};state.players.forEach(p=>state.animFrom[p.id]=p.pos);
+ if(state.players.filter(x=>!x.safe&&!x.dead).every(x=>state.moves[x.id]!==undefined))resolve();else{broadcast();botTurn()}}
+function resolve(){if(state._resolvedRound===state.round)return;state._resolvedRound=state.round;const notes=[];state.animFrom={};state.players.forEach(p=>state.animFrom[p.id]=p.pos);
  state.players.forEach(p=>{if(p.safe||p.dead)return;const to=state.moves[p.id]??p.pos;
   const transport=to!==p.pos&&[...adj[p.pos]].some(j=>j===to&&adj[p.pos].get(j)!=="walk");
   if(p.role==="villain"&&transport&&p.tickets>0)p.tickets--;
@@ -176,7 +176,7 @@ function botMove(p){const reach=[...reachable(p.pos,stepsFor(p)).keys()];
   const safe=reach.filter(r=>!vs.includes(r));if(safe.length)return safe[0]}
  return reach[0]}
 function botTurn(){if(!isHost||state.phase!=="play")return;if(state._botRound===state.round)return;state._botRound=state.round;
- setTimeout(()=>{state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
+ setTimeout(()=>{if(!state.players.some(p=>!p.bot&&state.moves[p.id]!==undefined))return;state.players.filter(p=>p.bot&&!p.safe&&!p.dead&&state.moves[p.id]===undefined)
   .forEach(p=>hostMove({id:p.id,to:botMove(p)}));
   const o=state.players.find(p=>p.bot&&p.role==="owner");if(o&&Math.random()<0.5)hostCall({id:o.id})},600)}
 let animT=1,animStart=0;
