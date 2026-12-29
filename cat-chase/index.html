@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>捉貓大戰</title><script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<title>捉貓大戰・2人起玩</title><script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>body{font-family:system-ui,sans-serif;background:#f6efe0;color:#222;margin:0;padding:10px;max-width:1100px;margin:auto}
 h1{margin:4px 0}button{border:0;border-radius:10px;padding:10px 14px;font-size:16px;background:#e4572e;color:#fff;cursor:pointer;margin:3px}
 button.alt{background:#2a9d8f}button.ghost{background:#e9e2d0;color:#123}input,select{padding:10px;border-radius:10px;border:2px solid #ddd;font-size:16px;margin:4px}
@@ -228,7 +228,7 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
  $("dest").querySelectorAll("button").forEach(b=>b.onclick=()=>submitMove(+b.dataset.d))}
 function render(){if(!state)return;
  $("players").innerHTML=state.players.map(p=>'<span class="pill">'+p.name+"</span>").join("");
- $("lobbyMsg").textContent=isHost?"等齊人就開始（正式 6/8/10 人）":"等主持開始…";
+ $("lobbyMsg").textContent=isHost?"2 人以上就可以開始":"等主持開始…";
  if(state.phase==="lobby")return;
  $("lobby").style.display="none";$("game").style.display="block";
  const p=me();if(!p)return;
