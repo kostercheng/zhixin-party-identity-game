@@ -16,7 +16,7 @@ button.alt{background:#2a9d8f}button.ghost{background:#e9e2d0;color:#123}input,s
 <button id="start">開始遊戲</button><button class="ghost" id="copy">複製邀請連結</button></div>
 <div class="card" id="game" style="display:none"><div id="role" style="font-size:20px;font-weight:800"></div><div id="status"></div>
 <div><button class="ghost" id="zin">＋ 放大</button><button class="ghost" id="zout">－ 縮小</button><button class="ghost" id="zreset">全圖</button><small>拖動平移，雙指縮放</small></div>
-<svg id="map" viewBox="0 0 1000 748" preserveAspectRatio="xMidYMid meet"></svg>
+<div id="compass" style="font-size:15px;margin:4px 0">🧭 地圖方向：上＝北 ⬆️　下＝南 ⬇️　左＝西 ⬅️　右＝東 ➡️</div><svg id="map" viewBox="0 0 1000 748" preserveAspectRatio="xMidYMid meet"></svg>
 <div id="dest"></div><button id="call" class="alt" style="display:none">📣 叫貓（俾方向）</button><button class="ghost" id="stay">留喺原地</button>
 <h3>情報</h3><div id="log"></div></div>
 <details class="card"><summary>規則同職業</summary><p>6人1貓・8人2貓・10人3貓。貓每回合2步，無票限制，搭地鐵／渡輪現身，第3回合起聞到屋企方向。主人知屋企，半徑1見貓，叫貓俾方向唔暴露。壞人每回合1步（外賣仔2步、僵屍隔回合跳3步），交通票3張，職業技能自動觸發、情報唔共享。過半貓安全貓隊贏（8人局1隻安全即贏），過半被捉壞人贏，18回合和局，捉最多貓嘅壞人係大贏家。</p>
@@ -189,7 +189,7 @@ function drawMap(p){const reach=state.phase==="play"&&!p.safe&&!p.dead?reachable
    h+='<circle cx="'+NODES[q.pos][1]+'" cy="'+NODES[q.pos][2]+'" r="26" fill="'+col+'" fill-opacity="0.3" stroke="'+col+'" stroke-width="4"/>'+
    '<image href="'+spr+'" x="'+(NODES[q.pos][1]-30)+'" y="'+(NODES[q.pos][2]-38)+'" width="60" height="60"/>'+
    '<text x="'+NODES[q.pos][1]+'" y="'+(NODES[q.pos][2]-30)+'" font-size="15" font-weight="800" text-anchor="middle" fill="'+col+'">'+q.name+"</text>"}});
- svgEl.innerHTML=h;applyVB();
+ h+='<g transform="translate('+(VB.x+VB.w-52)+','+(VB.y+52)+')"><circle r="40" fill="#fff8ec" fill-opacity="0.9" stroke="#8a3324" stroke-width="2"/>'+'<text y="-22" font-size="17" font-weight="800" text-anchor="middle">北</text><text y="34" font-size="17" font-weight="800" text-anchor="middle">南</text>'+'<text x="-28" y="6" font-size="17" font-weight="800" text-anchor="middle">西</text><text x="28" y="6" font-size="17" font-weight="800" text-anchor="middle">東</text>'+'<polygon points="0,-18 6,0 -6,0" fill="#c1272d"/></g>';svgEl.innerHTML=h;applyVB();
  svgEl.querySelectorAll(".reach").forEach(g=>g.onclick=()=>submitMove(+g.dataset.i));
  $("dest").innerHTML=[...reach.keys()].filter(i=>i!==p.pos)
   .map(i=>'<button class="ghost" data-d="'+i+'">'+(i+1)+' 號站</button>').join("");
