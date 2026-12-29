@@ -131,6 +131,8 @@ function hostMove(d){if(state.phase!=="play")return;const p=state.players.find(x
  if(state.players.filter(x=>!x.safe&&!x.dead).every(x=>state.moves[x.id]!==undefined))resolve();else{broadcast();botTurn()}}
 function resolve(){if(state._resolvedRound===state.round)return;state._resolvedRound=state.round;const notes=[];state.animFrom={};state.players.forEach(p=>state.animFrom[p.id]=p.pos);
  state.players.forEach(p=>{if(p.safe||p.dead)return;const to=state.moves[p.id]??p.pos;
+  const who=p.role==="cat"?"🐱 貓":p.role==="owner"?"💛 主人":"😈 "+p.prof[0];
+  notes.push(who+" "+p.name+"："+(p.pos+1)+" 號站 → "+(to+1)+" 號站");
   const transport=to!==p.pos&&[...adj[p.pos]].some(j=>j===to&&adj[p.pos].get(j)!=="walk");
   if(p.role==="villain"&&transport&&p.tickets>0)p.tickets--;
   p.pos=to;p.trail.push(to);
