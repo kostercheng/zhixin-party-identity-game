@@ -101,7 +101,7 @@ $("start").onclick=()=>{if(!isHost)return;const ps=state.players;
 function me(){return state.players.find(p=>p.id===myId)}
 function stepsFor(p){return 1}
 function reachable(from,steps){const seen=new Map([[from,0]]);let f=[from];
- for(let s=0;s<steps;s++){const n=[];f.forEach(x=>adj[x].forEach((t,y)=>{if(!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}return seen}
+ for(let s=0;s<steps;s++){const n=[];f.forEach(x=>adj[x].forEach((t,y)=>{if(t==='walk'&&!seen.has(y)){seen.set(y,s+1);n.push(y)}}));f=n}return seen}
 function dirName(a,b){const dx=NODES[b][1]-NODES[a][1],dy=NODES[b][2]-NODES[a][2];
  if(Math.abs(dx)>Math.abs(dy))return dx>0?"東":"西";return dy>0?"南":"北"}
 function dist(a,b){return Math.hypot(NODES[a][1]-NODES[b][1],NODES[a][2]-NODES[b][2])}
